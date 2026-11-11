@@ -1,6 +1,6 @@
 # Contrat technique — accès salarié accompagné
 
-Cette évolution utilise Supabase Auth téléphone et mot de passe. Les profils administratifs et le parcours email restent distincts. Aucun email fictif, SMS, message WhatsApp ni mot de passe temporaire n'est créé.
+Cette évolution utilise Supabase Auth téléphone et mot de passe. Les profils administratifs et le parcours email restent distincts. Aucun email fictif, SMS, envoi WhatsApp automatique ni mot de passe temporaire n'est créé. Un lien individuel peut être copié par l'opérateur puis envoyé manuellement dans la conversation WhatsApp du numéro personnel déjà vérifié.
 
 ## Source de vérité et limites
 
@@ -30,7 +30,11 @@ Tous les RPC ci-dessous sont réservés à `service_role`. L'acteur est issu de 
 
 Le responsable peut émettre `ACTIVATION` pour un emploi unique de son agence et signaler une récupération. Les finalités `RECOVERY`, `PHONE_CHANGE`, les comptes multiemplois et les réconciliations sont réservés RH/superadmin. Aucun rôle administratif n'est admissible comme cible. Un emploi inactif, non courant ou une agence inactive refuse l'émission/finalisation; aucune récupération ne réactive ces états.
 
-L'identifiant stable est `MP-` suivi de 16 chiffres hexadécimaux majuscules; la saisie accepte minuscules et espaces de bord. Le ticket est 32 octets aléatoires (256 bits), encodés en 64 caractères hexadécimaux, affiché une seule fois. Le serveur envoie uniquement son SHA-256 hexadécimal à `reserve`. Durée : 24 heures. Une réémission révoque le précédent; une réservation le consomme sous verrou. Aucun ticket dans URL, journal, export, email ou WhatsApp.
+L'identifiant stable est `MP-` suivi de 16 chiffres hexadécimaux majuscules; la connexion accepte minuscules et espaces de bord. Le ticket est 32 octets aléatoires (256 bits), encodés en 64 caractères hexadécimaux. Il est remis via un lien individuel `/auth/employee/activate#identifier=…&ticket=…` : le salarié ne le recopie jamais. Le serveur envoie uniquement son SHA-256 hexadécimal à `reserve`. Les nouveaux tickets expirent après **10 minutes**. Une réémission révoque le précédent; une réservation le consomme sous verrou.
+
+Le secret est dans le fragment, jamais dans le chemin ou la query HTTP. Le navigateur retire le fragment de l'entrée courante de l'historique après lecture et conserve les données seulement en mémoire, sans cookie, localStorage ni sessionStorage. Un GET, un aperçu WhatsApp ou l'ouverture du formulaire ne réserve rien : seule la soumission explicite d'un mot de passe valide déclenche `reserve`. Une actualisation nécessite de rouvrir le lien original. Les pages d'authentification salarié portent `Referrer-Policy: no-referrer`; les URL à fragment, champs et traces Sentry sont filtrés, même avant leur effacement côté client.
+
+La copie est une action explicite de l'opérateur; elle place volontairement le lien secret dans le presse-papiers du système. L'opérateur l'envoie uniquement dans la conversation individuelle du numéro vérifié, jamais dans un groupe, une annonce collective, un export ou un journal. Le lien reste visible dans cette conversation et peut donner accès à son détenteur tant qu'il n'a pas expiré ou été consommé. L'usage unique et l'expiration ne remplacent pas la vérification du destinataire. Aucun statut d'envoi, de livraison ou de lecture n'est déduit de la copie. Cette décision du propriétaire remplace l'ancienne remise manuelle du ticket brut et l'interdiction précédente de lien individuel WhatsApp.
 
 Les erreurs de conflit sont `PT409`, les refus `42501`, la collision privée de téléphone `23505`, et les arguments malformés `22023`. Elles ne doivent pas révéler si un titulaire, numéro ou identifiant existe.
 

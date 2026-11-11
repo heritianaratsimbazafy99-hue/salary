@@ -15,7 +15,7 @@ describe("assisted reconciliation operator result", () => {
     mocks.reconcile.mockResolvedValue("not_applied");
     const result = await reconcileAccessAction({}, form());
     expect(result.success).toBeUndefined(); expect(result.error).toBeUndefined();
-    expect(result.notice).toContain("sans modification Auth"); expect(result.notice).toContain("nouveau ticket");
+    expect(result.notice).toContain("sans modification Auth"); expect(result.notice).toContain("nouveau lien");
     expect(result.notice).toContain("aucune activation");
     expect(mocks.revalidate).toHaveBeenCalledWith("/manager/employees/employee-1/access");
     expect(mocks.revalidate).toHaveBeenCalledWith("/hr/employees/employee-1/access");

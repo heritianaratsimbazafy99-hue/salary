@@ -35,6 +35,8 @@ begin
  if not public.assisted_access_enrollment_enabled(mgr,'b1100000-0000-4000-8000-000000000001') then raise exception 'pilot read refused authorized operator'; end if;
  v:=public.assisted_access_issue(mgr,eid,'+261340000101','IN_PERSON_PHONE','Identity and personal possession checked');
  if length(v->>'ticket')<>64 or v->>'login_identifier' !~ '^MP-[A-F0-9]{16}$' then raise exception 'ticket/identifier entropy format'; end if;
+ if (v->>'expires_at')::timestamptz<>now()+interval '10 minutes' then raise exception 'activation ticket TTL is not ten minutes'; end if;
+ if not exists(select 1 from private.assisted_access_tickets where ticket_hash=encode(extensions.digest(v->>'ticket','sha256'),'hex') and expires_at=created_at+interval '10 minutes') then raise exception 'stored activation expiry differs from displayed expiry'; end if;
  if exists(select 1 from private.assisted_access_tickets where ticket_hash=v->>'ticket') then raise exception 'plaintext stored'; end if;
  if public.assisted_access_reserve(v->>'login_identifier',repeat('0',64)) is not null then raise exception 'wrong ticket accepted'; end if;
  begin perform public.assisted_access_issue(mgr,eid2,'+261340000101','IN_PERSON_PHONE','Identity checked'); raise exception 'shared number accepted'; exception when unique_violation then null; end;
@@ -99,6 +101,7 @@ begin
  -- Recovery still works with new enrollment disabled.
  update private.assisted_access_settings set enrollment_enabled=false;
  v2:=public.assisted_access_issue(hr,eid,'+261340000101','IN_PERSON_PHONE','Identity verified recovery','RECOVERY');
+ if (v2->>'expires_at')::timestamptz<>now()+interval '10 minutes' then raise exception 'recovery ticket TTL is not ten minutes'; end if;
  if exists(select 1 from auth.sessions where user_id=uid) or public.assisted_access_session_allowed(uid,new_sid) then raise exception 'reset failed immediate session revocation'; end if;
  r:=public.assisted_access_reserve(v2->>'login_identifier',encode(extensions.digest(v2->>'ticket','sha256'),'hex')); att:=(r->>'attempt_id')::uuid;
  -- A late native recovery with an unchanged old marker must roll back the
@@ -117,6 +120,7 @@ begin
  if public.assisted_access_session_allowed(uid,new_sid) then raise exception 'old JWT resurrected after reactivation'; end if;
  -- PHONE_CHANGE stages a password while Auth still contains the old phone.
  v2:=public.assisted_access_issue(hr,eid,'+261340000102','IN_PERSON_PHONE','Verified new individual phone','PHONE_CHANGE');
+ if (v2->>'expires_at')::timestamptz<>now()+interval '10 minutes' then raise exception 'phone change ticket TTL is not ten minutes'; end if;
  r:=public.assisted_access_reserve(v2->>'login_identifier',encode(extensions.digest(v2->>'ticket','sha256'),'hex')); att:=(r->>'attempt_id')::uuid;
  begin update auth.users set phone='261340000999' where id=uid;
  set constraints auth.guard_assisted_auth_commit immediate; raise exception 'wrong phone-only mutation committed'; exception when insufficient_privilege then null; end;

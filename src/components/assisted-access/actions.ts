@@ -26,7 +26,7 @@ export async function reconcileAccessAction(_previous: AssistedOperatorResult, d
   try {
     const result = await reconcileAssistedAccess(text(data, "attemptId"), text(data, "employeeId")); refreshAccess(text(data, "employeeId"));
     if (result === "completed") return { success: "Configuration vérifiée et finalisée." };
-    if (result === "not_applied") return { notice: "La tentative a été clôturée sans modification Auth. Le compte reste bloqué. Vous pouvez préparer un nouveau ticket ; aucune activation n’a été effectuée." };
+    if (result === "not_applied") return { notice: "La tentative a été clôturée sans modification Auth. Le compte reste bloqué. Vous pouvez préparer un nouveau lien ; aucune activation n’a été effectuée." };
     return { notice: "Le résultat Auth n’est pas confirmé. Le compte reste bloqué ; aucune mutation Auth n’a été relancée. Aucune réémission n’est autorisée tant que le résultat reste incertain." };
   } catch { return { error: "Réconciliation impossible. Le compte reste bloqué ; ne relancez pas la configuration Auth." }; }
 }

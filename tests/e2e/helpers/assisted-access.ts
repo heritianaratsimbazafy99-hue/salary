@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { expect, type Page } from "@playwright/test";
 
@@ -9,30 +10,74 @@ export function sqlUuid(id: string) {
   return `'${id}'::uuid`;
 }
 export async function issueTicket(page: Page, phone: string, recovery: boolean | "PHONE_CHANGE" = false) {
-  const form = page.getByRole("form", { name: "Préparer un ticket accompagné" });
+  const form = page.getByRole("form", { name: "Préparer un lien individuel" });
   if (recovery) await form.getByLabel("Opération", { exact: true }).selectOption(recovery === "PHONE_CHANGE" ? "PHONE_CHANGE" : "RECOVERY");
   await form.getByLabel("Numéro personnel vérifié").fill(phone);
   await form.getByLabel("Motif de l’opération").fill("Identité et possession vérifiées en présence pour la recette locale");
   for (const checkbox of await form.getByRole("checkbox").all()) await checkbox.check();
-  const previousTicket = await page.getByTestId("assisted-ticket").count() ? await page.getByTestId("assisted-ticket").innerText() : null;
-  await form.getByRole("button", { name: "Préparer le ticket confidentiel" }).click();
-  await expect(page.getByTestId("assisted-ticket")).toBeVisible();
-  if (previousTicket) await expect(page.getByTestId("assisted-ticket")).not.toHaveText(previousTicket);
-  const ticket = (await page.getByTestId("assisted-ticket").innerText()).trim();
-  const receipt = page.getByRole("status").filter({ has: page.getByTestId("assisted-ticket") });
-  const identifier = (await receipt.innerText()).match(/MP-[0-9A-F]{16}/)?.[0];
-  expect(identifier).toBeTruthy();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => { document.documentElement.dataset.copiedAssistedAccess = text; } } });
+  });
+  const previousCopy = await page.locator("html").getAttribute("data-copied-assisted-access") ?? "";
+  const previousLink = previousCopy.match(/https?:\/\/\S+/)?.[0];
+  await form.getByRole("button", { name: "Préparer le lien individuel" }).click();
+  const copyLink = page.getByRole("button", { name: "Copier le lien", exact: true });
+  await expect(copyLink).toBeVisible();
+  let link = "";
+  await expect.poll(async () => {
+    await copyLink.click();
+    link = await page.locator("html").getAttribute("data-copied-assisted-access") ?? "";
+    return link.startsWith("http") && link !== previousLink;
+  }).toBe(true);
+  const url = new URL(link);
+  expect(url.pathname).toBe("/auth/employee/activate");
+  expect(url.search).toBe("");
+  const fragment = new URLSearchParams(url.hash.slice(1));
+  const identifier = fragment.get("identifier") ?? "";
+  const ticket = fragment.get("ticket") ?? "";
+  expect(identifier).toMatch(/^MP-[A-F0-9]{16}$/);
+  expect(ticket).toMatch(/^[a-f0-9]{64}$/);
+  await page.getByRole("button", { name: "Copier le message WhatsApp", exact: true }).click();
+  const message = await page.locator("html").getAttribute("data-copied-assisted-access") ?? "";
+  expect(message).toContain(link);
+  expect(message).not.toContain(phone);
+  expect(message).not.toContain("1250000");
   expect(page.url()).not.toContain(ticket);
-  return { identifier: identifier!, ticket };
+  await expect(page.getByRole("link", { name: /WhatsApp/i })).toHaveCount(0);
+  return { identifier, ticket, link, message };
+}
+export async function openActivationLink(page: Page, identifier: string, ticket: string) {
+  const fragment = new URLSearchParams({ identifier, ticket }).toString();
+  const response = await page.goto(`/auth/employee/activate#${fragment}`);
+  if (response) {
+    expect(response.headers()["referrer-policy"]).toBe("no-referrer");
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    expect(response.headers()["x-robots-tag"]).toContain("noindex");
+  }
+  await expect(page.getByLabel("Votre nouveau mot de passe")).toBeVisible();
+  await expect.poll(() => new URL(page.url()).hash).toBe("");
+  await expect(page.getByLabel("Identifiant salarié", { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Ticket confidentiel", { exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage } }))).not.toContain(ticket);
+  expect(await page.evaluate(() => JSON.stringify(history.state))).not.toContain(ticket);
+  expect((await page.context().cookies()).some(cookie => cookie.value.includes(ticket))).toBe(false);
 }
 export async function choosePassword(page: Page, identifier: string, ticket: string, password: string) {
-  await page.goto("/auth/employee/activate");
-  await page.getByLabel("Identifiant salarié").fill(identifier);
-  await page.getByLabel("Ticket confidentiel").fill(ticket);
+  const ticketHash = createHash("sha256").update(ticket).digest("hex");
+  const stateSql = `select (consumed_at is null)::text || ':' || (revoked_at is null)::text from private.assisted_access_tickets where ticket_hash='${ticketHash}';`;
+  const before = localAssistedSql(stateSql);
+  expect(before).toBe("true:true");
+  // A scanner GET cannot consume the secret: fragments are never sent to HTTP.
+  expect((await page.request.get("/auth/employee/activate")).status()).toBe(200);
+  expect(localAssistedSql(stateSql)).toBe(before);
+  await openActivationLink(page, identifier, ticket);
+  expect(localAssistedSql(stateSql)).toBe(before);
   await page.getByLabel("Votre nouveau mot de passe").fill(password);
   await page.getByLabel("Confirmer le mot de passe").fill(password);
   await page.getByRole("button", { name: "Enregistrer mon mot de passe" }).click();
   await expect(page.getByRole("status")).toContainText("Votre mot de passe est enregistré");
+  await expect(page.getByRole("status")).toContainText(identifier);
+  expect(localAssistedSql(stateSql)).toBe("false:true");
 }
 export async function employeeLogin(page: Page, identifier: string, password: string) {
   await page.goto("/auth/employee/login");

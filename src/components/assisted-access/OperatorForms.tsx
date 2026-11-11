@@ -3,22 +3,39 @@
 import { useActionState, useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input, fieldClass, labelClass } from "@/components/ui/Input";
+import { buildAssistedAccessLink, buildAssistedAccessWhatsAppMessage } from "@/lib/auth/assisted-access-link";
 import { issueAccessAction, reconcileAccessAction, requestRecoveryAction, type AssistedOperatorResult } from "./actions";
 
 function Feedback({ state }: { state: AssistedOperatorResult }) {
   return <>{state.error ? <p role="alert" className="mt-4 text-sm text-danger">{state.error}</p> : null}{state.success ? <p role="status" className="mt-4 text-sm text-success">{state.success}</p> : null}{state.notice ? <p role="status" className="mt-4 text-sm text-muted-foreground">{state.notice}</p> : null}</>;
 }
 function TicketReceipt({ issued, onDismiss }: { issued: NonNullable<AssistedOperatorResult["issued"]>; onDismiss: () => void }) {
+  const [feedback, setFeedback] = useState("");
+  const [fallbackLink, setFallbackLink] = useState("");
   useEffect(() => {
     const timeout = setTimeout(onDismiss, 120_000);
-    const hide = () => { if (document.hidden) onDismiss(); };
-    window.addEventListener("pagehide", onDismiss); document.addEventListener("visibilitychange", hide);
-    return () => { clearTimeout(timeout); window.removeEventListener("pagehide", onDismiss); document.removeEventListener("visibilitychange", hide); };
+    // Switching to WhatsApp must not discard the receipt before the operator
+    // can return. Navigating away and the short display timeout still clear it.
+    window.addEventListener("pagehide", onDismiss);
+    return () => { clearTimeout(timeout); window.removeEventListener("pagehide", onDismiss); };
   }, [onDismiss]);
-  return <div className="mt-5 rounded-2xl border border-warning/40 bg-warning/5 p-4" role="status">
-    <p className="font-semibold">Ticket confidentiel — affichage unique</p><p className="mt-2 text-sm">Remettez-le individuellement au salarié. Cet affichage disparaît après deux minutes. Aucune copie collective, aucun envoi WhatsApp ou email.</p>
-    <dl className="mt-4 grid gap-3"><div><dt className="text-sm">Identifiant salarié</dt><dd className="break-all font-mono font-bold">{issued.login_identifier}</dd></div><div><dt className="text-sm">Ticket confidentiel</dt><dd className="break-all font-mono font-bold" data-testid="assisted-ticket">{issued.ticket}</dd></div><div><dt className="text-sm">Valable jusqu’au</dt><dd>{new Date(issued.expires_at).toLocaleString("fr-MG")}</dd></div></dl>
-    <p className="mt-3 text-sm">Le salarié ouvre /auth/employee/activate et choisit seul son mot de passe. Si le ticket est perdu, une réémission invalide le précédent.</p><Button className="mt-4" variant="secondary" onClick={onDismiss}>Masquer définitivement le ticket</Button>
+  async function copy(message: boolean) {
+    if (Date.now() >= Date.parse(issued.expires_at)) { setFeedback("Ce lien a expiré. Préparez un nouveau lien individuel."); setFallbackLink(""); return; }
+    const link = buildAssistedAccessLink(window.location.origin, { identifier: issued.login_identifier, ticket: issued.ticket });
+    try {
+      await navigator.clipboard.writeText(message ? buildAssistedAccessWhatsAppMessage(link) : link);
+      setFallbackLink(""); setFeedback(message ? "Message copié. Collez-le dans la conversation WhatsApp individuelle vérifiée." : "Lien copié. Collez-le dans la conversation WhatsApp individuelle vérifiée.");
+    } catch {
+      setFallbackLink(link); setFeedback("La copie automatique est indisponible. Sélectionnez et copiez le lien ci-dessous.");
+    }
+  }
+  return <div className="mt-5 rounded-2xl border border-warning/40 bg-warning/5 p-4" data-testid="assisted-link-receipt">
+    <p className="font-semibold">Lien individuel prêt à transmettre</p><p className="mt-2 text-sm">Copiez le lien ou le message et envoyez-le vous-même sur le WhatsApp personnel déjà vérifié du salarié. Vérifiez le numéro du destinataire avant l’envoi. Ne l’envoyez jamais dans un groupe.</p>
+    <dl className="mt-4 grid gap-3"><div><dt className="text-sm">Identifiant salarié</dt><dd className="break-all font-mono font-bold">{issued.login_identifier}</dd></div><div><dt className="text-sm">Valable jusqu’au</dt><dd>{new Date(issued.expires_at).toLocaleString("fr-MG")}</dd></div></dl>
+    <div className="mt-4 flex flex-wrap gap-3"><Button type="button" onClick={() => void copy(false)}>Copier le lien</Button><Button type="button" variant="secondary" onClick={() => void copy(true)}>Copier le message WhatsApp</Button></div>
+    {feedback ? <p role="status" className="mt-3 text-sm">{feedback}</p> : null}
+    {fallbackLink ? <div className="mt-3 grid gap-2"><label className={labelClass} htmlFor="assisted-link-copy">Lien individuel à copier</label><textarea id="assisted-link-copy" className={fieldClass} readOnly value={fallbackLink} rows={4} onFocus={(event) => event.currentTarget.select()} /></div> : null}
+    <p className="mt-3 text-sm">Le salarié clique sur le lien et choisit seul son mot de passe, sans recopier de code. Le lien est à usage unique, valable 10 minutes après sa création. Ces boutons disparaissent après deux minutes ou en quittant la page. Une réémission invalide le précédent.</p><p className="mt-2 text-sm">La copie n’envoie aucun message. Après l’envoi manuel, remplacez le contenu de votre presse-papiers.</p><Button type="button" className="mt-4" variant="secondary" onClick={onDismiss}>Masquer définitivement le lien</Button>
   </div>;
 }
 
@@ -35,7 +52,7 @@ export function IssueTicketForm({ employeeId, hr, enrollmentEnabled, enrolled }:
   }, {});
   const [purpose, setPurpose] = useState(enrolled && hr ? "RECOVERY" : "ACTIVATION");
   const blocked = purpose === "ACTIVATION" && !enrollmentEnabled;
-  return <div><form action={action} aria-label="Préparer un ticket accompagné" className="grid gap-4">
+  return <div><form action={action} aria-label="Préparer un lien individuel" className="grid gap-4">
     <input type="hidden" name="employeeId" value={employeeId} />
     <fieldset disabled={pending} className="grid min-w-0 gap-4 sm:grid-cols-2">
       <div className="grid gap-2"><label className={labelClass} htmlFor="access-purpose">Opération</label><select className={fieldClass} id="access-purpose" name="purpose" value={purpose} onChange={(e) => setPurpose(e.target.value)}><option value="ACTIVATION">Première activation</option>{hr ? <><option value="RECOVERY">Récupération du mot de passe</option><option value="PHONE_CHANGE">Changement du numéro personnel</option></> : null}</select></div>
@@ -47,7 +64,7 @@ export function IssueTicketForm({ employeeId, hr, enrollmentEnabled, enrolled }:
       <label className="flex min-h-11 items-start gap-3 text-sm sm:col-span-2"><input className="mt-1" type="checkbox" name="personalNumber" value="yes" required />Ce numéro est personnel et distinct de celui d’un autre titulaire.</label>
       {purpose !== "ACTIVATION" ? <p className="text-sm text-muted-foreground sm:col-span-2">L’émission bloque immédiatement les anciennes sessions. Le compte reste bloqué jusqu’au choix du nouveau mot de passe et à la vérification Auth. Les emplois suspendus ou partis ne sont pas réactivés.</p> : null}
       {blocked ? <p className="text-sm text-muted-foreground sm:col-span-2">Les nouvelles activations accompagnées sont temporairement fermées.</p> : null}
-      <div className="sm:col-span-2"><Button type="submit" disabled={blocked}>{pending ? "Préparation…" : "Préparer le ticket confidentiel"}</Button></div>
+      <div className="sm:col-span-2"><Button type="submit" disabled={blocked}>{pending ? "Préparation…" : "Préparer le lien individuel"}</Button></div>
     </fieldset><Feedback state={state} />
   </form>{receipt ? <TicketReceipt issued={receipt} onDismiss={dismissReceipt} /> : null}</div>;
 }

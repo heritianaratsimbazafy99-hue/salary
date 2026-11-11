@@ -3,6 +3,25 @@ import { describe, expect, it } from "vitest";
 import { sanitizeSentryAuthLinks, sanitizeSentryErrorEvent } from "@/lib/sentry-options";
 
 describe("authentication telemetry privacy", () => {
+  it("scrubs individual access fragments even before the page clears its URL", () => {
+    const url = "https://pay.example/auth/employee/activate#identifier=MP-PRIVATE&ticket=private-ticket";
+    const event = sanitizeSentryErrorEvent({
+      type: undefined,
+      request: { url },
+      breadcrumbs: [{ category: "navigation", data: { from: url, to: url } }],
+      extra: { url, identifier: "MP-PRIVATE" },
+    });
+    expect(event.request?.url).toBe("https://pay.example/auth/employee/activate");
+    expect(JSON.stringify(event)).not.toMatch(/MP-PRIVATE|private-ticket/);
+    const span = sanitizeSentryAuthLinks({
+      description: "GET /auth/employee/activate#ticket=secret-first&identifier=MP-PRIVATE",
+      data: { "url.full": url, "http.response.status_code": 200 },
+    });
+    expect(span.description).toBe("GET /auth/employee/activate#ticket=[Filtered]&identifier=[Filtered]");
+    expect(JSON.stringify(span)).not.toMatch(/MP-PRIVATE|private-ticket|secret-first/);
+    expect(span.data["http.response.status_code"]).toBe(200);
+  });
+
   it("removes invitation and callback secrets from errors and navigation breadcrumbs", () => {
     const event = sanitizeSentryErrorEvent({
       type: undefined,
@@ -40,6 +59,7 @@ describe("authentication telemetry privacy", () => {
       spans: [{ data: {
         password: "private-password",
         newPassword: "private-new-password",
+        confirmation: "private-confirmation",
         ticket: ["private-ticket"],
         phone: "+261340000001",
         loginIdentifier: "MP-PRIVATE",

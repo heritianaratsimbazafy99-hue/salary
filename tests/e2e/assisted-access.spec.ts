@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { createHash } from "node:crypto";
 import ExcelJS from "exceljs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { agencyRpc, createAgencyEmployeeFixture, seedMinimalEmployee } from "./helpers/agency-employees";
 import { appUrl, signInAsE2EUser } from "./helpers/supabase-fixtures";
-import { capturedAccessToken, choosePassword, employeeLogin, issueTicket, localAssistedSql, localPublicAuthConfig, sqlUuid } from "./helpers/assisted-access";
+import { capturedAccessToken, choosePassword, employeeLogin, issueTicket, openActivationLink, localAssistedSql, localPublicAuthConfig, sqlUuid } from "./helpers/assisted-access";
 
 const publicFailure = "Accès impossible. Vérifiez vos informations ou contactez votre agence pour une assistance.";
 
@@ -22,22 +23,31 @@ test("employee password forms support private input and generic unknown-account 
   await expect(page.locator('input[type="email"]')).toHaveCount(0);
 });
 
-test("activation keeps tickets out of URLs and requires a long confirmed password", async ({ page }) => {
+test("an individual activation link removes its secret and requires only a confirmed password", async ({ page }, testInfo) => {
   await page.goto("/auth/employee/activate");
-  const ticket = "invalid_private_ticket_".padEnd(43, "z");
-  await page.getByLabel("Identifiant salarié").fill("MP-0000000000000001");
-  await page.getByLabel("Ticket confidentiel").fill(ticket);
+  await expect(page.getByRole("status").filter({ hasText: /Ouvrez le lien individuel transmis par les RH/ })).toBeVisible();
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await page.goto("/auth/employee/activate#identifier=MP-0000000000000001&ticket=incomplete");
+  await expect(page.getByRole("status").filter({ hasText: /Ouvrez le lien individuel transmis par les RH/ })).toBeVisible();
+  await expect.poll(() => new URL(page.url()).hash).toBe("");
+  await expect(page.getByLabel("Votre nouveau mot de passe")).toHaveCount(0);
+  const ticket = "a".repeat(64);
+  const getUrls: string[] = [];
+  page.on("request", request => { if (request.method() === "GET") getUrls.push(request.url()); });
+  await openActivationLink(page, "MP-0000000000000001", ticket);
+  if (testInfo.project.name === "mobile") await page.screenshot({ path: testInfo.outputPath("individual-link-form.png"), fullPage: true });
   await page.getByLabel("Votre nouveau mot de passe").fill("Une phrase personnelle de test");
   await page.getByLabel("Confirmer le mot de passe").fill("Une autre phrase personnelle de test");
   await page.getByRole("button", { name: "Enregistrer mon mot de passe" }).click();
   await expect(page.locator('p[role="alert"]')).toContainText("même mot de passe");
   await expect(page.getByLabel("Votre nouveau mot de passe")).toHaveAttribute("minlength", "15");
   await expect(page.getByLabel("Votre nouveau mot de passe")).toHaveAttribute("autocomplete", "new-password");
-  await expect(page.getByLabel("Ticket confidentiel")).toHaveAttribute("autocomplete", "off");
-  expect(page.url()).not.toContain(ticket);
-  expect(await page.evaluate(() => JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage } }))).not.toContain(ticket);
+  expect(getUrls.every(url => !url.includes(ticket))).toBe(true);
   const width = await page.evaluate(() => ({ viewport: innerWidth, content: document.documentElement.scrollWidth }));
   expect(width.content).toBeLessThanOrEqual(width.viewport);
+  await page.reload();
+  await expect(page.getByRole("status").filter({ hasText: /Ouvrez le lien individuel transmis par les RH/ })).toBeVisible();
+  await expect(page.getByLabel("Votre nouveau mot de passe")).toHaveCount(0);
 });
 
 // Every mutation below targets the repository's named local Supabase container.
@@ -67,21 +77,32 @@ test("no-email employee activates privately, reads a published PDF, and recovery
     const employeeId = page.url().split("/").at(-1)!;
     await page.goto(`/manager/employees/${employeeId}/access`);
     const phone = `+26132${Date.now().toString().slice(-7)}`;
+    const expired = await issueTicket(page, phone);
+    const expiredHash = createHash("sha256").update(expired.ticket).digest("hex");
+    localAssistedSql(`update private.assisted_access_tickets set expires_at=clock_timestamp()-interval '1 second' where ticket_hash='${expiredHash}';`);
+    const employeePage = await employeeContext.newPage();
+    await openActivationLink(employeePage, expired.identifier, expired.ticket);
+    await employeePage.getByLabel("Votre nouveau mot de passe").fill(fixture.password);
+    await employeePage.getByLabel("Confirmer le mot de passe").fill(fixture.password);
+    await employeePage.getByRole("button", { name: "Enregistrer mon mot de passe" }).click();
+    await expect(employeePage.locator('p[role="alert"]')).toHaveText(publicFailure);
+    expect(localAssistedSql(`select (consumed_at is null)::text from private.assisted_access_tickets where ticket_hash='${expiredHash}';`)).toBe("true");
     const activation = await issueTicket(page, phone);
+    expect(activation.identifier).toBe(expired.identifier);
+    expect(activation.ticket).not.toBe(expired.ticket);
     const otherAgency = await createAgencyEmployeeFixture();
     const foreignContext = await browser.newContext();
     try {
       const foreignPage = await foreignContext.newPage();
       await signInAsE2EUser(foreignPage, { email: otherAgency.manager.email, password: otherAgency.password, targetPath: `/manager/employees/${employeeId}/access`, expectedPath: /\/manager\/employees\/[0-9a-f-]+\/access/ });
-      await expect(foreignPage.getByRole("form", { name: "Préparer un ticket accompagné" })).toHaveCount(0);
+      await expect(foreignPage.getByRole("form", { name: "Préparer un lien individuel" })).toHaveCount(0);
       await expect(foreignPage.getByText(activation.identifier, { exact: true })).toHaveCount(0);
       await expect(foreignPage.getByText(phone, { exact: true })).toHaveCount(0);
-      await expect(foreignPage.getByTestId("assisted-ticket")).toHaveCount(0);
+      await expect(foreignPage.getByRole("button", { name: "Copier le lien", exact: true })).toHaveCount(0);
     } finally { await foreignContext.close().catch(() => {}); await otherAgency.cleanup(); }
     const employee = await fixture.admin.from("employees").select("email,profile_id").eq("id", employeeId).single();
     expect(employee.error).toBeNull(); expect(employee.data!.email).toBeNull();
     profileId = employee.data!.profile_id;
-    const employeePage = await employeeContext.newPage();
     await employeePage.goto("/employee/payslips");
     await expect(employeePage).toHaveURL(/\/auth\/login/);
     await choosePassword(employeePage, activation.identifier, activation.ticket, fixture.password);
@@ -160,9 +181,7 @@ test("no-email employee activates privately, reads a published PDF, and recovery
       await expect(employeePage.locator('p[role="alert"]')).toHaveText(publicFailure);
       await employeeLogin(employeePage, recovery.identifier, newPassword);
       expect((await employeeContext.request.get(pdfUrl)).status()).toBe(200);
-      await employeePage.goto("/auth/employee/activate");
-      await employeePage.getByLabel("Identifiant salarié").fill(activation.identifier);
-      await employeePage.getByLabel("Ticket confidentiel").fill(activation.ticket);
+      await openActivationLink(employeePage, activation.identifier, activation.ticket);
       await employeePage.getByLabel("Votre nouveau mot de passe").fill(fixture.password);
       await employeePage.getByLabel("Confirmer le mot de passe").fill(fixture.password);
       await employeePage.getByRole("button", { name: "Enregistrer mon mot de passe" }).click();

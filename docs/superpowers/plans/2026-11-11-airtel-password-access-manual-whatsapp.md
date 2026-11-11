@@ -4,6 +4,8 @@ Date : 11 novembre 2026.
 Statut : **implémentation locale et recette achevées**. Voir le [compte rendu de vérification](../../verification/2026-11-11-assisted-access-implementation.md). Aucun déploiement de ce parcours ni ouverture du pilote en production.
 Base examinée : `main`, commit `1c558bac616cfcbe390aca4901859a23064b8435`.
 
+Évolution demandée ensuite par le propriétaire : remplacer la saisie du ticket brut par un **lien individuel envoyé manuellement sur WhatsApp au numéro déjà vérifié**. Les sections ci-dessous intègrent cette décision ; les anciennes preuves de recette décrivent le parcours initial. Voir la [recette des liens individuels](../../verification/2026-11-11-assisted-individual-links.md). Le lien est à usage unique, valable dix minutes, et ne déclenche aucun envoi automatique.
+
 ## 1. Résultat attendu
 
 Permettre aux salariés Airtel sans adresse email d'activer leur espace en agence, puis de consulter leurs fiches internes avec un identifiant salarié et un mot de passe. Le responsable annonce manuellement la disponibilité des fiches sur WhatsApp. Aucun code de connexion, SMS ou message WhatsApp n'est envoyé automatiquement.
@@ -64,13 +66,13 @@ Le numéro n'est requis qu'au moment de l'enrôlement. L'import du personnel peu
 
 ### 4.2 Activation accompagnée
 
-1. L'opérateur prépare un ticket valable 24 heures, affiché une seule fois, remis individuellement. Une nouvelle émission révoque l'ancien ticket.
-2. Le salarié ouvre `/auth/employee/activate`, saisit l'identifiant et le ticket, puis choisit son mot de passe. Proposition : phrase de passe d'au moins 15 caractères, collage et gestionnaire de mots de passe autorisés, sans renouvellement périodique arbitraire. Appliquer la politique dans Supabase Auth aussi bien que dans le formulaire, et vérifier les créations administratives, récupérations et changements directs par API.
+1. L'opérateur prépare un lien individuel valable dix minutes, le copie puis l'envoie manuellement dans la conversation WhatsApp du numéro personnel déjà vérifié. Une nouvelle émission révoque l'ancien lien.
+2. Le salarié clique sur ce lien et choisit son mot de passe, sans recopier identifiant ni ticket. Phrase de passe d'au moins 15 caractères, collage et gestionnaire de mots de passe autorisés, sans renouvellement périodique arbitraire. Appliquer la politique côté serveur avant les appels Supabase Auth et vérifier les créations administratives, récupérations et changements directs par API.
 3. Le serveur valide le ticket, l'emploi, l'agence, le rôle cible et la preuve du numéro ; il réserve l'opération, prépare le compte Auth, puis finalise le rattachement.
 4. Le compte ne devient utilisable qu'une fois la configuration Auth et les états métier cohérents. Une réponse Auth indéterminée maintient le compte bloqué pour réconciliation.
 5. Le salarié se connecte ensuite avec son identifiant et son mot de passe. L'opérateur ne connaît jamais le mot de passe choisi.
 
-Stocker seulement l'empreinte du ticket aléatoire, d'au moins 128 bits d'entropie. Le ticket n'est jamais placé dans une URL, un log, un export collectif, un email ou un message WhatsApp. Si l'affichage est perdu, réémettre et invalider le précédent.
+Stocker seulement l'empreinte du ticket aléatoire de 256 bits. Le secret du lien figure uniquement dans le fragment `#identifier=…&ticket=…`, jamais dans la query HTTP ; il est retiré de l'adresse après lecture, sans stockage navigateur persistant. Aucun GET ou aperçu ne le consomme. Le presse-papiers et la conversation WhatsApp individuelle contiennent volontairement le lien ; aucun log, export collectif ou annonce de paie ne doit le contenir. Si le reçu est perdu avant copie, réémettre et invalider le précédent.
 
 ### 4.3 Connexion et consultation
 
@@ -231,7 +233,7 @@ La confirmation administrative d'un numéro n'intervient qu'après vérification
 | Import mixte email/manuel | Uniquement les envois email attendus ; aucune tentative payante pour le mode manuel. |
 | Ancien login email, invitations, changement vérifié d'email et rôles RH/admin | Non-régression. |
 | Changement de mode/contact après revue ou avant reprise d'envoi | Revue invalidée ou envoi annulé selon le cas ; pas de destination périmée. |
-| Mot de passe/ticket dans logs, Sentry, URL, stockage navigateur persistant ou export | Aucun secret enregistré ; masquage testé. |
+| Mot de passe/ticket dans logs, Sentry, query HTTP, stockage navigateur persistant ou export | Aucun secret enregistré ; fragment individuel effacé après lecture, masquage testé. Seules la copie explicite et la conversation individuelle portent le lien. |
 | Mobile et réseau d'agence partagé | Formulaires accessibles, collage/gestionnaire utilisables, débit légitime compatible avec les limites configurées. |
 | Copie de l'annonce | Aucun montant, PDF, nom, téléphone, identifiant individuel ou secret ; aucune simulation de statut reçu/lu. |
 
