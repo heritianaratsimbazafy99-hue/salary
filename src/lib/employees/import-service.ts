@@ -28,7 +28,7 @@ export async function listEmployeeImports() {
 export async function getEmployeeImport(id: string): Promise<EmployeeImportReport | null> {
   const actor = await requireEmployeeImportActor();
   const client = await createClient();
-  const { data, error } = await client.from("employee_imports").select("id,status,fingerprint,created_at,expires_at,committed_at,created_count,employee_import_rows(row_number,matricule,nom_complet,email,issues,classification,employee_uuid,expected_revision)").eq("id", id).eq("agency_id", actor.agencyId).maybeSingle();
+  const { data, error } = await client.from("employee_imports").select("id,status,fingerprint,created_at,expires_at,committed_at,created_count,employee_import_rows(row_number,matricule,nom_complet,email,requested_access_mode,notification_mode,issues,classification,employee_uuid,expected_revision)").eq("id", id).eq("agency_id", actor.agencyId).maybeSingle();
   if (error) throw error;
   if (!data) return null;
   const { employee_import_rows: rows, ...report } = data;

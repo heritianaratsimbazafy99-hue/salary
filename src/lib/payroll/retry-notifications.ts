@@ -35,10 +35,10 @@ export async function retryImportNotifications(input: {
       .eq("id", notification.resourceId).eq("agency_id", input.actor.agencyId).maybeSingle();
     if (payslipError) { result.failed += 1; continue; }
     if (!payslip) { result.skipped += 1; continue; }
-    const { data: employee, error: employeeError } = await admin.from("employees").select("email,full_name,is_active,profile_id")
+    const { data: employee, error: employeeError } = await admin.from("employees").select("email,full_name,is_active,profile_id,notification_mode,requested_access_mode")
       .eq("agency_id", input.actor.agencyId).eq("id", payslip.employee_id).maybeSingle();
     if (employeeError) { result.failed += 1; continue; }
-    if (!employee?.is_active || !employee.profile_id || employee.email !== notification.recipientEmail) { result.skipped += 1; continue; }
+    if (employee?.notification_mode === "MANUAL" || !employee?.is_active || !employee.profile_id || employee.email !== notification.recipientEmail) { result.skipped += 1; continue; }
     const { data: profile, error: profileError } = await admin.from("profiles").select("is_active,role")
       .eq("id", employee.profile_id).maybeSingle();
     if (profileError) { result.failed += 1; continue; }

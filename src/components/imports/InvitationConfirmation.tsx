@@ -14,11 +14,11 @@ export function InvitationConfirmation({ candidates }: { candidates: InvitationC
       <span className="flex size-10 items-center justify-center rounded-xl bg-teal/12 text-teal"><Users className="size-5" aria-hidden="true" /></span>
       <h3 className="font-display text-lg font-semibold">{candidates.length} destinataires</h3>
     </div>
-    <p className="text-sm leading-6 text-muted-foreground">Toutes les fiches valides seront publiées. Chaque salarié recevra un email ; les nouveaux salariés recevront un lien d’activation. Les lignes invalides sont exclues.</p>
+    <p className="text-sm leading-6 text-muted-foreground">Toutes les fiches valides seront publiées. Les salariés du circuit email recevront une notification ; les salariés en mode manuel seront informés par le responsable. Les lignes invalides sont exclues.</p>
     <ul className="max-h-72 divide-y divide-border overflow-y-auto rounded-2xl border border-border bg-surface-elevated">
       {candidates.slice(page * pageSize, (page + 1) * pageSize).map((candidate) => <li key={candidate.employeeId} className="flex min-w-0 items-center gap-3 break-words px-3 py-2.5 text-sm">
         <Avatar name={candidate.employeeName} size="sm" />
-        <span className="min-w-0 break-words"><span className="break-words font-medium">{candidate.employeeName}</span> · {candidate.employeeId}<span className="block break-all text-xs text-muted-foreground">{candidate.email}</span></span>
+        <span className="min-w-0 break-words"><span className="break-words font-medium">{candidate.employeeName}</span> · {candidate.employeeId}<span className="block break-all text-xs text-muted-foreground">{candidate.notificationMode === "MANUAL" ? "À informer manuellement" : candidate.email ?? "Sans email"}</span></span>
       </li>)}
     </ul>
     {candidates.length > pageSize ? <nav aria-label="Pages des destinataires" className="flex flex-wrap items-center gap-2">

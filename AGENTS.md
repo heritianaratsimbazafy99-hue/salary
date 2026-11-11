@@ -4,6 +4,8 @@ Application Next.js de diffusion de fiches internes issues d'une paie déjà val
 
 Formats d’import standard, Airtel et Huawei : voir `docs/operations/native-payroll-formats.md` (feuilles sources, rapprochement par matricule, rubriques et contrôles).
 
+Accès salarié accompagné sans email : voir `docs/operations/assisted-employee-access.md` et le contrat `docs/operations/assisted-access-contract.md`. Le pilote est fermé par défaut en base ; les preuves locales ne valent pas ouverture ni validation de la configuration Auth hébergée.
+
 ## Cibles vérifiées
 
 - Dépôt : `heritianaratsimbazafy99-hue/salary`, branche de production `main` protégée par PR, Quality Gate et E2E Gate.

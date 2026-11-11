@@ -18,6 +18,14 @@ export const ManualCorrectionSchema = z.object({
 
 export const PublicationReviewSchema = z.object({
   fingerprint: z.string().regex(/^[a-f0-9]{32}$/),
-  recipients: z.array(z.object({ employeeId: z.string(), employeeName: z.string(), email: z.email(), departed: z.boolean().optional(), nameDiffers: z.boolean().optional() })),
+  recipients: z.array(z.object({ employeeId: z.string(), employeeName: z.string(), email: z.email().nullable(), notificationMode: z.enum(["EMAIL", "MANUAL"]).optional(), departed: z.boolean().optional(), nameDiffers: z.boolean().optional() })),
 });
 export type PublicationReview = z.infer<typeof PublicationReviewSchema>;
+
+export const PayrollPublicationSummarySchema = z.object({
+  publishedCount: z.number().int().nonnegative(),
+  manualNotificationCount: z.number().int().nonnegative(),
+  emailAcceptedCount: z.number().int().nonnegative(),
+  emailFailedCount: z.number().int().nonnegative(),
+  emailPendingCount: z.number().int().nonnegative(),
+});

@@ -46,7 +46,7 @@ describe("ExcelJS dependency compatibility", () => {
       }
       if (table === "employees") {
         return { select: () => ({ eq: () => ({ in: async () => ({
-          data: [{ employee_id: "EMP-001" }], error: null,
+          data: [{ employee_id: "EMP-001", email: "employee@example.com", is_active: true, requested_access_mode: "EMAIL_LINK", notification_mode: "EMAIL" }], error: null,
         }) }) }) };
       }
       if (table === "payroll_imports") {

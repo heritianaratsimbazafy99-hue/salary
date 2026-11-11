@@ -1,3 +1,5 @@
+import { isAssistedEmployeeCreationEnabled } from "@/lib/employees/agency-management";
+import { EmployeeAccessFields } from "@/components/employees/EmployeeAccessFields";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Contact, FileExclamationPoint, Search, UserPlus, Users } from "lucide-react";
@@ -22,7 +24,7 @@ async function create(form: FormData): Promise<AdminFormResult> {
   "use server";
   const text = (name: string) => String(form.get(name) ?? "");
   try {
-    await createEmployee({ ...recordInput(form), agencyId: text("agencyId"), matricule: text("matricule"), email: text("email"), fullName: text("fullName") });
+    await createEmployee({ ...recordInput(form), agencyId: text("agencyId"), matricule: text("matricule"), email: text("email"), requestedAccessMode: text("requestedAccessMode") || "EMAIL_LINK", notificationMode: text("notificationMode") || "EMAIL", fullName: text("fullName") });
   } catch (error) { return { error: error instanceof Error ? error.message : "Création impossible." }; }
   revalidatePath("/hr/employees");
   return { success: "Dossier créé. Le salarié recevra ses bulletins avec ce matricule dès le prochain import de paie." };
@@ -39,6 +41,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams?: P
   const agencies = await listAgencies();
   const agency = agencies.find((a) => a.id === params.agencyId) ?? agencies.find((a) => a.is_active) ?? agencies[0];
   if (!agency) return <AppShell role={actor.role}><EmptyState icon={Users} title="Aucune agence enregistrée." description="Créez d’abord une agence." /></AppShell>;
+  const assistedEnabled = await isAssistedEmployeeCreationEnabled(actor.id, agency.id);
   const page = Math.min(10000, Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1));
   const [referential, managers, directory, incomplete] = await Promise.all([
     listHrReferential(agency.id), listManagerOptions(agency.id),
@@ -70,7 +73,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams?: P
           <input type="hidden" name="agencyId" value={agency.id} />
           <Input id="new-employee-matricule" label="Matricule paie" name="matricule" maxLength={80} required hint="Identifiant de paie : les lettres a–z sont enregistrées en majuscules." />
           <Input id="new-employee-name" label="Nom complet" name="fullName" maxLength={160} required />
-          <Input id="new-employee-email" label="Email de connexion" name="email" type="email" maxLength={254} required />
+          <Input id="new-employee-email" label={assistedEnabled ? "Email (facultatif pour l’accès accompagné)" : "Email de connexion"} name="email" type="email" required={!assistedEnabled} maxLength={254} /><EmployeeAccessFields enabled={assistedEnabled} />
           <EmployeeRecordFields prefix="new-employee" referential={referential} managers={managers} />
           <div className="sm:col-span-2 lg:col-span-3"><Button type="submit"><UserPlus className="size-4" aria-hidden="true" />Créer le dossier</Button></div>
         </AdminForm>

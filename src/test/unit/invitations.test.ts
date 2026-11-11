@@ -127,6 +127,18 @@ describe("InvitationConfirmation", () => {
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
   });
 
+  it("distinguishes a manual recipient from email delivery", () => {
+    render(createElement(InvitationConfirmation, { candidates: [
+      { employeeId: "MANUAL-01", email: null, employeeName: "Manual recipient", notificationMode: "MANUAL" },
+      { employeeId: "EMAIL-01", email: "actual@example.test", employeeName: "Email recipient", notificationMode: "EMAIL" },
+    ] }));
+    expect(screen.getByRole("heading", { name: "2 destinataires" })).toBeTruthy();
+    expect(screen.getByText("À informer manuellement")).toBeTruthy();
+    expect(screen.getByText("actual@example.test")).toBeTruthy();
+    expect(screen.getByText(/les salariés en mode manuel seront informés par le responsable/)).toBeTruthy();
+    expect(screen.queryByText(/Chaque salarié recevra un email/)).toBeNull();
+  });
+
   it("shows every publication recipient without implying invitations are optional", () => {
     render(
       createElement(InvitationConfirmation, {
@@ -139,7 +151,7 @@ describe("InvitationConfirmation", () => {
     expect(screen.getByText("three@example.com")).toBeTruthy();
 
     expect(screen.getByRole("listitem").textContent).toContain("EMP-003");
-    expect(screen.getByText(/Chaque salarié recevra un email/)).toBeTruthy();
+    expect(screen.getByText(/Les salariés du circuit email recevront une notification/)).toBeTruthy();
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 

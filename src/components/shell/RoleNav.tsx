@@ -27,6 +27,7 @@ const HR_LINKS: NavLink[] = [
   { href: "/hr/planning", label: "Planning", icon: CalendarRange },
   { href: "/hr/requests", label: "Demandes RH", short: "Demandes", icon: MessageSquareText },
   { href: "/hr/agency-requests", label: "Demandes des agences", short: "Agences", icon: UsersRound },
+  { href: "/hr/employees/access-requests", label: "Récupérations d’accès", short: "Accès salariés", icon: KeyRound },
 ];
 const PAYROLL_LINKS: NavLink[] = [
   { href: "/hr/analytics", label: "Analyses", icon: BarChart3 },

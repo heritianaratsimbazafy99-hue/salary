@@ -16,15 +16,17 @@ export async function parseEmployeeImport(file: File): Promise<EmployeeImportRow
   for (const [address, cell] of Object.entries(sheet)) {
     if (!/^[A-Z]+\d+$/.test(address) || (cell.v == null && !cell.f)) continue;
     const { r, c } = XLSX.utils.decode_cell(address);
-    if (c > 2) throw new EmployeeImportInputError("Le modèle accepte uniquement matricule, nom_complet et email.");
+    if (c > 4) throw new EmployeeImportInputError("Utilisez le modèle salariés v1 (3 colonnes) ou v2 (5 colonnes).");
     const row = populated.get(r + 1) ?? new Map<number, XLSX.CellObject>(); row.set(c, cell); populated.set(r + 1, row);
   }
-  const columns = ["matricule", "nom_complet", "email"] as const;
-  if (!columns.every((name, column) => populated.get(1)?.get(column)?.v === name && !populated.get(1)?.get(column)?.f)) throw new EmployeeImportInputError("En-têtes attendus : matricule, nom_complet, email (dans cet ordre).");
+  const extended = populated.get(1)?.has(3) || populated.get(1)?.has(4);
+  const columns = extended ? ["matricule", "nom_complet", "email", "requested_access_mode", "notification_mode"] as const : ["matricule", "nom_complet", "email"] as const;
+  if (!columns.every((name, column) => populated.get(1)?.get(column)?.v === name && !populated.get(1)?.get(column)?.f)) throw new EmployeeImportInputError("En-têtes attendus : matricule, nom_complet, email, puis requested_access_mode et notification_mode pour le modèle v2.");
   const result: EmployeeImportRow[] = [];
   for (const [number, cells] of [...populated].sort(([a], [b]) => a - b)) {
     if (number === 1) continue;
     if (result.length >= EMPLOYEE_IMPORT_MAX_ROWS) throw new EmployeeImportInputError("Le fichier dépasse 1 000 lignes salariés.");
+    if ([...cells.keys()].some(column => column >= columns.length)) throw new EmployeeImportInputError("Le nombre de colonnes doit correspondre au modèle v1 ou v2 choisi.");
     const issues: string[] = [];
     const values = columns.map((name, column) => {
       const cell = cells.get(column);
@@ -32,19 +34,20 @@ export async function parseEmployeeImport(file: File): Promise<EmployeeImportRow
       if (name === "matricule" && cell && cell.t !== "s") issues.push("Le matricule doit être une cellule texte pour préserver ses zéros initiaux.");
       return String(cell?.v ?? "").trim().slice(0, column === 0 ? 200 : 512);
     });
-    const raw = { matricule: canonicalEmployeeId(values[0]), nom_complet: values[1], email: values[2].toLowerCase() };
+    const raw = { matricule: canonicalEmployeeId(values[0]), nom_complet: values[1], email: values[2].toLowerCase() || null, requested_access_mode: values[3] || "EMAIL_LINK", notification_mode: values[4] || "EMAIL" };
     const parsed = EmployeeImportIdentitySchema.safeParse(raw);
     if (!parsed.success) issues.push(...parsed.error.issues.map((issue) => `${issue.path.join(".")} : ${issue.message}`));
-    result.push({ row_number: number, ...(parsed.success ? parsed.data : raw), issues });
+    result.push({ row_number: number, ...(parsed.success ? parsed.data : { ...raw, requested_access_mode: undefined, notification_mode: undefined }), issues });
   }
   if (!result.length) throw new EmployeeImportInputError("Le fichier ne contient aucun salarié.");
   return result;
 }
 
-export function buildEmployeeImportTemplate(): Uint8Array {
-  const sheet = XLSX.utils.aoa_to_sheet([["matricule", "nom_complet", "email"], ["00001", "Exemple Salarié", "salarie@example.com"]]);
+export function buildEmployeeImportTemplate(version: 1 | 2 = 2): Uint8Array {
+  const sheet = XLSX.utils.aoa_to_sheet(version === 1 ? [["matricule", "nom_complet", "email"], ["00001", "Exemple Salarié", "salarie@example.com"]] : [["matricule", "nom_complet", "email", "requested_access_mode", "notification_mode"], ["00001", "Exemple Salarié", "salarie@example.com", "EMAIL_LINK", "EMAIL"], ["00002", "Exemple accompagné", "", "ASSISTED_PASSWORD", "MANUAL"]]);
   sheet.A2.z = "@";
-  sheet["!cols"] = [{ wch: 20 }, { wch: 40 }, { wch: 40 }];
+  if (version === 2) sheet.A3.z = "@";
+  sheet["!cols"] = [{ wch: 20 }, { wch: 40 }, { wch: 40 }, ...(version === 2 ? [{ wch: 28 }, { wch: 24 }] : [])];
   const workbook = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(workbook, sheet, "salaries");
   return XLSX.write(workbook, { type: "array", bookType: "xlsx", compression: true });
 }

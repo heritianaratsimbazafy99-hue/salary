@@ -46,7 +46,7 @@ export function parsePayrollRowsFromObjects(rows: RawRow[]): PayrollParseResult 
 
     const normalized = {
       employeeId: row.employee_id == null ? "" : String(row.employee_id),
-      email: stringValue(row.email).toLowerCase(),
+      email: stringValue(row.email).toLowerCase() || null,
       periodStart: stringValue(row.period_start),
       periodEnd: stringValue(row.period_end),
       employeeName: stringValue(row.employee_name),

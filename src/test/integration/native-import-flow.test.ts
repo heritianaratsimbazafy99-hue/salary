@@ -123,7 +123,7 @@ describe.each<NativeFormat>(["airtel", "huawei"])("native %s import persistence"
     expect(summary).toMatchObject({ status: "FAILED", validRowCount: 0, invalidRowCount: 1 });
     expect(tables.payroll_import_rows).toEqual([]);
     expect(tables.payroll_import_errors).toEqual(expect.arrayContaining([expect.objectContaining({
-      row_number: 6, field_name: "email", message: expect.stringMatching(/dossier RH.*cette agence.*colonne email/),
+      row_number: 6, field_name: "email", message: expect.stringMatching(/dossier avec accès accompagné et information manuelle dans cette agence/),
     })]));
   });
 

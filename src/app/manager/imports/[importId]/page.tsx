@@ -1,3 +1,5 @@
+import { PayrollPublicationSummarySchema } from "@/lib/payroll/manager-review";
+import { ManualPayrollAnnouncement } from "@/components/imports/ManualPayrollAnnouncement";
 import Link from "next/link";
 import { ArrowLeft, Eye, FileSpreadsheet, Send, Shuffle } from "lucide-react";
 
@@ -125,6 +127,9 @@ export default async function ImportDetailPage({ params }: PageProps) {
   const unknownColumns = allUnknownColumns.filter((column) => !mappedColumns.has(column));
 
   const isPublished = ["PUBLISHED", "SUPERSEDED"].includes(payrollImport.status);
+  const summaryResponse = isPublished ? await supabase.rpc("payroll_publication_summary", { p_import_id: payrollImport.id }) : null;
+  const parsedSummary = PayrollPublicationSummarySchema.safeParse(summaryResponse?.error ? null : summaryResponse?.data);
+  const summary = parsedSummary.success ? parsedSummary.data : null;
 
   return (
     <AppShell role={actor.role}>
@@ -167,8 +172,15 @@ export default async function ImportDetailPage({ params }: PageProps) {
             title="Après publication"
             description="Relancez les salariés qui n'ont pas encore reçu ou ouvert leur accès."
           >
+            {summary ? <dl aria-label="Résultat de publication" className="mb-4 grid gap-3 text-sm sm:grid-cols-3">
+              <div><dt>Fiches publiées</dt><dd>{summary.publishedCount}</dd></div>
+              <div><dt>Emails acceptés</dt><dd>{summary.emailAcceptedCount}</dd></div>
+              <div><dt>Emails en échec</dt><dd>{summary.emailFailedCount}</dd></div>
+              <div><dt>Emails en attente</dt><dd>{summary.emailPendingCount}</dd></div>
+              <div><dt>Salariés à informer manuellement</dt><dd>{summary.manualNotificationCount}</dd></div>
+            </dl> : <p className="mb-4 text-sm">Le résumé des notifications est temporairement indisponible.</p>}
             <div className="grid gap-4 md:grid-cols-2">
-              <ResendInvitationsButton importId={payrollImport.id} />
+              <ManualPayrollAnnouncement /><ResendInvitationsButton importId={payrollImport.id} />
               <RetryNotificationsButton importId={payrollImport.id} />
             </div>
           </Panel>

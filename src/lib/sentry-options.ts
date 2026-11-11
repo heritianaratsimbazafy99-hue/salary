@@ -9,6 +9,8 @@ const SENSITIVE_HEADERS = new Set([
   "x-supabase-auth",
   "apikey",
 ]);
+const SENSITIVE_AUTH_FIELD = /^(?:token|token_hash|access_token|refresh_token|code|ticket|ticket_hash|password|new_?password|confirm_?password|password_?confirmation|passphrase|phone|phone_?number|login_?identifier|authorization|cookie|set-cookie|form_?data|request_?body|http\.request\.body(?:\..*)?)$/i;
+const AUTH_QUERY_SECRET = /(^|[?&])(token|token_hash|access_token|refresh_token|code|ticket|password|new_password|phone|login_identifier)=[^&#\s]*/gi;
 
 export function isSentryEnabled() {
   return hasValue(process.env.NEXT_PUBLIC_SENTRY_DSN);
@@ -68,10 +70,10 @@ export function sanitizeSentryAuthLinks<T extends object>(event: T): T {
     visited.add(value);
     for (const [key, child] of Object.entries(value)) {
       const record = value as Record<string, unknown>;
-      if (typeof child === "string") {
-        record[key] = /^(token|token_hash|access_token|refresh_token|code)$/i.test(key)
-          ? "[Filtered]"
-          : child.replace(/(^|[?&])(token|token_hash|access_token|refresh_token|code)=[^&#\s]*/gi, "$1$2=[Filtered]");
+      if (SENSITIVE_AUTH_FIELD.test(key)) {
+        record[key] = "[Filtered]";
+      } else if (typeof child === "string") {
+        record[key] = child.replace(AUTH_QUERY_SECRET, "$1$2=[Filtered]");
       } else if (child && typeof child === "object") {
         scrub(child);
       }

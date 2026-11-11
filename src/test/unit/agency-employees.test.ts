@@ -19,7 +19,7 @@ describe("agency employee management", () => {
   });
   it("accepts a minimal creation and rejects all extra authority fields", () => {
     const input = { matricule: " m1 ", fullName: " Aina ", email: " A@Example.com " };
-    expect(AgencyCreateSchema.parse(input)).toEqual({ matricule: "M1", fullName: "Aina", email: "a@example.com" });
+    expect(AgencyCreateSchema.parse(input)).toEqual({ matricule: "M1", fullName: "Aina", email: "a@example.com", requestedAccessMode: "EMAIL_LINK", notificationMode: "EMAIL" });
     for (const key of ["agencyId", "isActive", "profileId", "role", "contractType"]) expect(AgencyCreateSchema.safeParse({ ...input, [key]: ID }).success).toBe(false);
   });
   it("accepts partial organization without inventing a contract", () => {
@@ -37,7 +37,7 @@ describe("agency employee management", () => {
     const rpc = vi.fn(async () => ({ data: ID, error: null })); mocks.admin.mockReturnValue({ rpc });
     const { createAgencyEmployee } = await import("@/lib/employees/agency-management");
     await expect(createAgencyEmployee({ matricule: "m1", fullName: "Aina", email: "a@example.com" })).resolves.toBe(ID);
-    expect(rpc).toHaveBeenCalledWith("agency_create_employee", { p_actor_id: ID, p_agency_id: AGENCY, p_matricule: "M1", p_full_name: "Aina", p_email: "a@example.com" });
+    expect(rpc).toHaveBeenCalledWith("agency_create_employee", { p_actor_id: ID, p_agency_id: AGENCY, p_matricule: "M1", p_full_name: "Aina", p_email: "a@example.com", p_requested_access_mode: "EMAIL_LINK", p_notification_mode: "EMAIL" });
   });
   it("refuses another role before any elevated RPC", async () => {
     mocks.actor.mockResolvedValue({ id: ID, role: "team_manager", agencyId: AGENCY });

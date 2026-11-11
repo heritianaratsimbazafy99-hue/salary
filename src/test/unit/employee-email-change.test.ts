@@ -5,11 +5,22 @@ vi.mock("@/lib/admin/auth", () => ({ requireCanManageHrReferential: m.actor }));
 vi.mock("@/lib/env.public", () => ({ getPublicSupabaseConfig: () => ({ appUrl: "https://salary.example.test" }) }));
 vi.mock("@/lib/notifications/resend-server", () => ({ sendHrNotificationEmail: m.send }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc: m.rpc, from: () => ({ select: () => ({ eq: () => ({ single: m.profile }) }) }) }) }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { getUser: m.getUser, updateUser: m.updateUser } }) }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { getUser: m.getUser, updateUser: m.updateUser }, from: () => ({ select: () => ({ eq: () => ({ single: m.profile }) }) }) }) }));
 import { confirmUnlinkedEmailChange, finishOwnEmailChange, hashEmailChangeToken, isEmailChangeToken, requestUnlinkedEmailVerification, startOwnEmailChange } from "@/lib/employees/identity-change";
 const request = "c1100000-0000-4000-8000-000000000001";
 beforeEach(() => { vi.clearAllMocks(); m.actor.mockResolvedValue({ id: "hr" }); m.getUser.mockResolvedValue({ data: { user: { id: "auth-owner" } }, error: null }); m.profile.mockResolvedValue({ data: { id: "owner", role: "employee", is_active: true }, error: null }); m.updateUser.mockResolvedValue({ error: null }); m.send.mockResolvedValue({ error: null }); });
 describe("verified employee email changes", () => {
+  it("does not use the email-change workflow to add an email to an assisted account", async () => {
+    m.profile.mockResolvedValue({ data: { id: "owner", role: "employee", is_active: true, auth_mode: "ASSISTED_PASSWORD" }, error: null });
+    await expect(startOwnEmailChange(request)).rejects.toThrow("accès accompagné");
+    expect(m.rpc).not.toHaveBeenCalled();
+    expect(m.updateUser).not.toHaveBeenCalled();
+  });
+  it("rejects an owner whose session is hidden by RLS before using the service role", async () => {
+    m.profile.mockResolvedValue({ data: null, error: { message: "no row" } });
+    await expect(finishOwnEmailChange(request)).rejects.toThrow("titulaire");
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
   it("hashes opaque proofs and rejects malformed bearer tokens", () => { const token = "a".repeat(43); expect(isEmailChangeToken(token)).toBe(true); expect(isEmailChangeToken(token + "?leak")).toBe(false); expect(hashEmailChangeToken(token)).toMatch(/^[a-f0-9]{64}$/); expect(hashEmailChangeToken(token)).not.toContain(token); });
   it("only calls owner Auth update after DB eligibility succeeds", async () => {
     m.rpc.mockResolvedValue({ data: { email: "new@example.test", linked: true, attemptId: request }, error: null });

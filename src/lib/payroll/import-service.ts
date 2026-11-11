@@ -45,6 +45,8 @@ type EmployeeRecord = {
   employee_id?: unknown;
   email?: unknown;
   is_active?: unknown;
+  requested_access_mode?: unknown;
+  notification_mode?: unknown;
   employee_employment_lifecycle?: { state?: string } | { state?: string }[] | null;
 };
 
@@ -166,7 +168,7 @@ export async function persistPayrollImport(input: {
 
   const validImportRows = periodValidationResult.validRows.map((row) => ({
     agency_id: input.agencyId,
-    employee_email: row.data.email.toLowerCase(),
+    employee_email: row.data.email?.toLowerCase() ?? null,
     employee_id: row.data.employeeId,
     employee_name: row.data.employeeName,
     has_manual_adjustments: false,
@@ -297,7 +299,7 @@ async function loadColumnMappings(
 
 type ValidImportRow = ReturnType<typeof parsePayrollRowsFromObjects>["validRows"][number];
 
-async function loadEmployeeIdentities(supabase: SupabaseWriteClient, agencyId: string, rows: { employeeId: string; email: string }[]): Promise<EmployeeRecord[]> {
+async function loadEmployeeIdentities(supabase: SupabaseWriteClient, agencyId: string, rows: { employeeId: string; email: string | null }[]): Promise<EmployeeRecord[]> {
   const employees: EmployeeRecord[] = [];
   for (const [column, values] of [
     ["employee_id", rows.map((row) => row.employeeId)],
@@ -306,17 +308,18 @@ async function loadEmployeeIdentities(supabase: SupabaseWriteClient, agencyId: s
     const batches: string[][] = [];
     let batch: string[] = [];
     let encodedLength = 0;
-    for (const value of new Set(values.filter(Boolean))) {
+    for (const value of new Set(values.filter((value): value is string => typeof value === "string" && value.length > 0))) {
       const length = encodeURIComponent(JSON.stringify(value)).length + 3;
       if (batch.length && (batch.length >= 100 || encodedLength + length > 4000)) {
         batches.push(batch); batch = []; encodedLength = 0;
       }
+      if (value === null) continue;
       batch.push(value); encodedLength += length;
     }
     if (batch.length) batches.push(batch);
     for (const values of batches) {
       const { data, error } = await supabase.from("employees")
-        .select("employee_id,email,is_active,employee_employment_lifecycle(state)").eq("agency_id", agencyId).in(column, values);
+        .select("employee_id,email,is_active,requested_access_mode,notification_mode,employee_employment_lifecycle(state)").eq("agency_id", agencyId).in(column, values);
       if (error) throw new Error("Impossible de vérifier les identités des salariés.");
       employees.push(...((data ?? []) as EmployeeRecord[]));
     }
@@ -332,23 +335,25 @@ export function validateEmployeeIdentities(rows: ValidImportRow[], employees: Em
   const emailCounts = new Map<string, number>();
   for (const row of rows) {
     idCounts.set(row.data.employeeId, (idCounts.get(row.data.employeeId) ?? 0) + 1);
-    emailCounts.set(row.data.email, (emailCounts.get(row.data.email) ?? 0) + 1);
+    if (row.data.email) emailCounts.set(row.data.email, (emailCounts.get(row.data.email) ?? 0) + 1);
   }
   const validRows: ValidImportRow[] = [];
   const invalidRows: ReturnType<typeof parsePayrollRowsFromObjects>["invalidRows"] = [];
   for (const row of rows) {
     const employee = byId.get(row.data.employeeId);
-    const emailOwner = byEmail.get(row.data.email);
+    const emailOwner = row.data.email ? byEmail.get(row.data.email) : undefined;
     const lifecycle = Array.isArray(employee?.employee_employment_lifecycle) ? employee.employee_employment_lifecycle[0] : employee?.employee_employment_lifecycle;
+    const missingRequiredEmail = !row.data.email && (!employee || employee.requested_access_mode !== "ASSISTED_PASSWORD" || employee.notification_mode !== "MANUAL");
     const message = (idCounts.get(row.data.employeeId) ?? 0) > 1 ? "Matricule présent plusieurs fois dans le fichier. Conservez une seule ligne par salarié."
-      : (emailCounts.get(row.data.email) ?? 0) > 1 ? "Email présent sur plusieurs lignes. Vérifiez les identités des salariés."
+      : row.data.email && (emailCounts.get(row.data.email) ?? 0) > 1 ? "Email présent sur plusieurs lignes. Vérifiez les identités des salariés."
+      : missingRequiredEmail ? "Email absent : créez d’abord un dossier avec accès accompagné et information manuelle dans cette agence."
       : employee?.is_active === false && lifecycle?.state !== "DEPARTED" ? "Salarié désactivé. Une réactivation RH est nécessaire avant un nouvel import."
-      : employee && typeof employee.email === "string" && employee.email.toLowerCase() !== row.data.email ? "Cet email diffère du dossier salarié. Faites vérifier son identité avant de réimporter."
+      : employee && row.data.email && (typeof employee.email !== "string" || employee.email.toLowerCase() !== row.data.email) ? "Cet email diffère du dossier salarié. Faites vérifier son identité avant de réimporter."
       : emailOwner && emailOwner.employee_id !== row.data.employeeId ? "Cet email appartient à un autre matricule de l’agence. Vérifiez le matricule avant de réimporter."
       : null;
     if (!message) validRows.push(row);
     else invalidRows.push({ status: "invalid", rowNumber: row.rowNumber, raw: row.data,
-      errors: [{ fieldName: "employeeId", errorCode: "IDENTITY_CONFLICT", message, rawValue: row.data.employeeId }] });
+      errors: [{ fieldName: missingRequiredEmail ? "email" : "employeeId", errorCode: missingRequiredEmail ? "EMAIL_REQUIRED" : "IDENTITY_CONFLICT", message, rawValue: missingRequiredEmail ? row.data.email : row.data.employeeId }] });
   }
   return { validRows, invalidRows };
 }

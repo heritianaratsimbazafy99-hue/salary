@@ -9,7 +9,7 @@ const failure = (error: unknown): AdminFormResult => ({ error: error instanceof 
 function refresh(employeeId: string) { revalidatePath("/manager/employees"); revalidatePath(`/manager/employees/${employeeId}`); revalidatePath("/hr/agency-requests"); }
 export async function createEmployeeAction(form: FormData): Promise<AdminFormResult> {
   let employeeId: string;
-  try { employeeId = await createAgencyEmployee({ matricule: text(form, "matricule"), fullName: text(form, "fullName"), email: text(form, "email") }); } catch (error) { return failure(error); }
+  try { employeeId = await createAgencyEmployee({ matricule: text(form, "matricule"), fullName: text(form, "fullName"), email: text(form, "email"), requestedAccessMode: text(form, "requestedAccessMode") || "EMAIL_LINK", notificationMode: text(form, "notificationMode") || "EMAIL" }); } catch (error) { return failure(error); }
   refresh(employeeId); redirect(`/manager/employees/${employeeId}`);
 }
 export async function saveEmployeeAction(form: FormData): Promise<AdminFormResult> {

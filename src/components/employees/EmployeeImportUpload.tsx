@@ -15,7 +15,7 @@ export function EmployeeImportUpload() {
   }}>
     <label htmlFor="employee-import-file" className="font-medium">Fichier salariés XLSX</label>
     <input id="employee-import-file" name="file" type="file" accept=".xlsx" required disabled={pending} className="w-full min-w-0 max-w-full rounded-lg border border-border p-3" />
-    <p className="text-sm text-muted-foreground">4 Mo et 1 000 lignes maximum. Matricules au format texte, zéros initiaux conservés. Remplacez les formules par des valeurs. Supprimez la ligne d’exemple du modèle.</p>
+    <p className="text-sm text-muted-foreground">4 Mo et 1 000 lignes maximum. Matricules au format texte, zéros initiaux conservés. Remplacez les formules par des valeurs. Supprimez les lignes d’exemple du modèle. Le modèle v2 ajoute requested_access_mode et notification_mode ; le modèle historique à trois colonnes reste accepté. Sans email, indiquez ASSISTED_PASSWORD et MANUAL (pilote autorisé uniquement).</p>
     <p className="text-sm text-muted-foreground">Création uniquement : aucun fichier source conservé, aucune paie ni invitation envoyée. Les rapports expirent après 30 jours.</p>
     {error ? <p role="alert" className="text-destructive">{error}</p> : null}
     <button type="submit" disabled={pending} className={buttonClasses({ className: "w-full min-w-0 scroll-mb-32 scroll-mt-20 whitespace-normal" })}>{pending ? "Analyse du fichier…" : "Prévisualiser le fichier"}</button>

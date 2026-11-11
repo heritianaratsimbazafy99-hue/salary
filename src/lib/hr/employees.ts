@@ -1,4 +1,5 @@
 import "server-only";
+import { EmployeeAccessModeSchema, EmployeeNotificationModeSchema, EmployeeOptionalEmailSchema } from "@/lib/employees/import-schema";
 import { EmployeeIdSchema } from "@/lib/employees/identity";
 import { z } from "zod";
 import { getCurrentActor, requireCanManageHrReferential } from "../admin/auth";
@@ -22,7 +23,7 @@ export type PrivateDetails = {
   personal_email: string | null; personal_phone: string | null; postal_address: string | null; emergency_contact: string | null;
   cnaps_number: string | null; cnaps_status: HrCnapsStatus; revision: number;
 };
-export type EmployeeIdentity = { id: string; agency_id: string; employee_id: string; email: string; full_name: string; is_active: boolean; profile_id: string | null };
+export type EmployeeIdentity = { id: string; agency_id: string; employee_id: string; email: string | null; requested_access_mode?: "EMAIL_LINK" | "ASSISTED_PASSWORD"; notification_mode?: "EMAIL" | "MANUAL"; full_name: string; is_active: boolean; profile_id: string | null };
 
 const uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 /** Real calendar day (rejects 2026-02-30). Zod may run refinements after a failed regex, so never throw here. */
@@ -49,7 +50,9 @@ const CONTRACT_MESSAGE = "Contrat invalide : un CDD exige une date de fin, post�
 const CreateInput = RecordFields.extend({
   agencyId: uuid,
   matricule: EmployeeIdSchema,
-  email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
+  email: EmployeeOptionalEmailSchema,
+  requestedAccessMode: EmployeeAccessModeSchema.default("EMAIL_LINK"),
+  notificationMode: EmployeeNotificationModeSchema.default("EMAIL"),
   fullName: z.string().trim().min(1).max(160),
 });
 const UpdateInput = RecordFields.extend({ employeeId: uuid, revision: z.number().int().positive().nullable() });
@@ -99,7 +102,7 @@ export async function getEmployeeFileForHr(employeeId: string): Promise<HrEmploy
   if (!uuid.safeParse(employeeId).success) return null;
   const client = await createClient();
   const [identity, directory, privateDetails] = await Promise.all([
-    client.from("employees").select("id,agency_id,employee_id,email,full_name,is_active,profile_id").eq("id", employeeId).maybeSingle(),
+    client.from("employees").select("id,agency_id,employee_id,email,full_name,is_active,profile_id,requested_access_mode,notification_mode").eq("id", employeeId).maybeSingle(),
     listDirectory({ employeeId }),
     client.from("employee_private_details").select("personal_email,personal_phone,postal_address,emergency_contact,cnaps_number,cnaps_status,revision").eq("employee_id", employeeId).maybeSingle(),
   ]);
@@ -162,10 +165,11 @@ export async function createEmployee(input: Record<string, unknown>): Promise<st
   const parsed = CreateInput.safeParse(input);
   if (!parsed.success) throw new Error("Champs invalides.");
   if (!contractCheck(parsed.data)) throw new Error(CONTRACT_MESSAGE);
+  if (!parsed.data.email && (parsed.data.requestedAccessMode === "EMAIL_LINK" || parsed.data.notificationMode === "EMAIL")) throw new Error("Un email est obligatoire pour l’accès ou les notifications par email.");
   const actor = await requireCanManageHrReferential();
   const { data, error } = await createAdminClient().rpc("hr_create_employee", {
     p_actor_id: actor.id, p_agency_id: parsed.data.agencyId, p_matricule: parsed.data.matricule, p_email: parsed.data.email,
-    p_full_name: parsed.data.fullName, ...recordParams(parsed.data),
+    p_full_name: parsed.data.fullName, p_requested_access_mode: parsed.data.requestedAccessMode, p_notification_mode: parsed.data.notificationMode, ...recordParams(parsed.data),
   });
   if (error || typeof data !== "string") throw new Error(error ? recordError(error, "Impossible de créer le dossier.") : "Impossible de créer le dossier.");
   return data;

@@ -10,6 +10,10 @@ const ALLOWED_METADATA_KEYS = new Set([
   "agencyId",
   "periodStart",
   "periodEnd",
+  "emailSentCount",
+  "emailFailedCount",
+  "notificationCount",
+  "manualNotificationCount",
 ]);
 
 export function sanitizeAuditMetadata(metadata: Record<string, unknown>) {

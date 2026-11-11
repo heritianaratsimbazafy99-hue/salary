@@ -49,6 +49,8 @@ type AuthUserRecord = {
 type ProfileRecord = {
   auth_user_id?: unknown;
   email?: unknown;
+  requested_access_mode?: unknown;
+  notification_mode?: unknown;
   full_name?: unknown;
   id?: unknown;
   role?: unknown;
@@ -56,6 +58,8 @@ type ProfileRecord = {
 
 type EmployeeRecord = {
   email?: unknown;
+  requested_access_mode?: unknown;
+  notification_mode?: unknown;
   employee_id?: unknown;
   full_name?: unknown;
   is_active?: unknown;
@@ -309,7 +313,7 @@ async function findExistingEmployee(
 ): Promise<ExistingEmployeeRecord | null> {
   const { data, error } = await admin
     .from("employees")
-    .select("employee_id,email,full_name,is_active,profile_id,employee_employment_lifecycle(state)")
+    .select("employee_id,email,full_name,is_active,profile_id,requested_access_mode,notification_mode,employee_employment_lifecycle(state)")
     .eq("agency_id", identity.agencyId)
     .eq("employee_id", identity.employeeId)
     .maybeSingle();
@@ -322,6 +326,8 @@ async function findExistingEmployee(
   if (!employee) {
     return null;
   }
+
+  if (employee.requested_access_mode === "ASSISTED_PASSWORD" || employee.notification_mode === "MANUAL") throw new Error("Ce dossier utilise un accès accompagné ou une information manuelle.");
 
   if (
     typeof employee.employee_id !== "string" ||

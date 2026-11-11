@@ -60,6 +60,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ im
         emailSentCount: result.emailSentCount,
         importId: result.importId,
         notificationCount: result.notificationCount,
+        manualNotificationCount: result.manualNotificationCount ?? 0,
         periodEnd: result.periodEnd,
         periodStart: result.periodStart,
         rowCount: result.publishedCount,
@@ -76,6 +77,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ im
         emailSentCount: result.emailSentCount,
         emailFailedCount: result.emailFailedCount,
         notificationCount: result.notificationCount,
+        manualNotificationCount: result.manualNotificationCount ?? 0,
         status: result.status,
       },
     });

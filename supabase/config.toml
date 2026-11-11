@@ -39,6 +39,13 @@ additional_redirect_urls = [
 ]
 jwt_expiry = 3600
 enable_signup = false
+minimum_password_length = 15
+
+[auth.sms]
+# Request phone login; global auth.enable_signup remains false.
+# CLI 2.109.1 disables it without an SMS provider (see feasibility report).
+enable_signup = true
+enable_confirmations = true
 
 [auth.email]
 enable_confirmations = true

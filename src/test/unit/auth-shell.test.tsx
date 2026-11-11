@@ -31,6 +31,7 @@ describe("RoleNav", () => {
       { href: "/hr/planning", label: "Planning" },
       { href: "/hr/requests", label: "Demandes RH" },
       { href: "/hr/agency-requests", label: "Demandes des agences" },
+      { href: "/hr/employees/access-requests", label: "Récupérations d’accès" },
       { href: "/hr/analytics", label: "Analyses" },
       { href: "/hr/exports", label: "Exports" },
     ];

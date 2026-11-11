@@ -24,8 +24,11 @@ async function ownerSession() {
   const client = await createClient(); const { data, error } = await client.auth.getUser();
   if (error || !data.user) throw new Error("Connectez-vous avec le compte salarié concerné.");
   const admin = createAdminClient();
-  const { data: profile, error: profileError } = await admin.from("profiles").select("id,role,is_active").eq("auth_user_id", data.user.id).single();
+  // Read through the owner's session: the RLS session gate also rejects an
+  // otherwise valid JWT while assisted access is locked or has been recovered.
+  const { data: profile, error: profileError } = await client.from("profiles").select("id,role,is_active,auth_mode").eq("auth_user_id", data.user.id).single();
   if (profileError || !profile?.is_active || profile.role !== "employee") throw new Error("Accès réservé au titulaire du compte salarié actif.");
+  if (profile.auth_mode === "ASSISTED_PASSWORD") throw new Error("Ce compte utilise l’accès accompagné. Contactez les RH pour modifier vos moyens d’accès.");
   return { client, admin, user: data.user, profileId: profile.id as string };
 }
 export type OwnEmailChange = { id: string; requested_value: string; status: string };
