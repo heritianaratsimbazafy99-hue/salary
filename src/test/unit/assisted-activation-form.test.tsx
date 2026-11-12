@@ -19,6 +19,16 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); window.history.replaceState(null, "", "/"); });
 describe("individual link password choice", () => {
+  it("keeps the form available beyond ten minutes and clears it after two hours", async () => {
+    vi.useFakeTimers();
+    await act(async () => { render(<ActivationForm />); navigateFragment(fragment); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000); });
+    expect(screen.getByLabelText("Votre nouveau mot de passe")).toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(110 * 60_000); });
+    expect(document.querySelector("input")).toBeNull();
+    expect(choosePassword).not.toHaveBeenCalled();
+  });
+
   it("clears the initial fragment, survives StrictMode and makes no request on opening", async () => {
     window.history.replaceState(null, "", `/auth/employee/activate${fragment}`);
     await act(async () => { render(<StrictMode><ActivationForm /></StrictMode>); });

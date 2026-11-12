@@ -8,7 +8,7 @@ describe("individual access link contract", () => {
     expect(link.pathname).toBe("/auth/employee/activate");
     expect(link.search).toBe("");
     expect(parseAssistedAccessFragment(link.hash)).toEqual(credentials);
-    expect(buildAssistedAccessWhatsAppMessage(link.href)).toContain("10 minutes après sa création");
+    expect(buildAssistedAccessWhatsAppMessage(link.href)).toContain("2 heures après sa création");
   });
   it("rejects malformed, duplicate, extra and oversized fragment values", () => {
     const good = new URL(buildAssistedAccessLink("https://salary.example", credentials)).hash;

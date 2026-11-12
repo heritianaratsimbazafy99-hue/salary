@@ -20,5 +20,5 @@ export function buildAssistedAccessLink(appUrl: string, credentials: AssistedAcc
 }
 
 export function buildAssistedAccessWhatsAppMessage(link: string): string {
-  return `Voici votre lien individuel MadajobPay pour choisir votre mot de passe : ${link}\nIl est valable 10 minutes après sa création et utilisable une seule fois. Ouvrez-le vous-même et gardez-le confidentiel. Les RH ne vous demanderont jamais votre mot de passe.`;
+  return `Voici votre lien individuel MadajobPay pour choisir votre mot de passe : ${link}\nIl est valable 2 heures après sa création et utilisable une seule fois. Ouvrez-le vous-même et gardez-le confidentiel. Les RH ne vous demanderont jamais votre mot de passe.`;
 }

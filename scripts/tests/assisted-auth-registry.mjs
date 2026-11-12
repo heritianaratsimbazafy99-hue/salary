@@ -15,7 +15,7 @@ const settings=JSON.parse(sql('select row_to_json(s) from private.assisted_acces
 const password=randomBytes(20).toString('hex');const replacement=randomBytes(20).toString('hex');
 const attackEmail=`assisted-attacker-${randomUUID()}@example.test`;const testMessageIds=[];
 let phone='+1555'+String(Date.now()).slice(-7);let uid,pid;let results={};
-const rpc=async(name,args)=>{const r=await admin.rpc(name,args);assert.ifError(r.error);if(name==='assisted_access_issue'){const ttl=Date.parse(r.data.expires_at)-Date.now();assert(ttl>0 && ttl<=601000);results.new_ticket_ttl_at_most_ten_minutes=true;}return r.data;};
+const rpc=async(name,args)=>{const r=await admin.rpc(name,args);assert.ifError(r.error);if(name==='assisted_access_issue'){const ttl=Date.parse(r.data.expires_at)-Date.now();assert(ttl>7_140_000 && ttl<=7_201_000);results.new_ticket_ttl_two_hours=true;}return r.data;};
 (async()=>{try{
  sql(`insert into public.agencies(id,name,code) values(${lit(aid)},'Native Assisted Test',${lit('NAT-'+aid)});insert into public.profiles(id,email,full_name,role) values(${lit(actor)},${lit('native-'+actor+'@example.test')},'Native Test HR','hr_central');update private.assisted_access_settings set enrollment_enabled=true,agency_ids=array_append(agency_ids,${lit(aid)}::uuid);insert into public.employees(id,agency_id,employee_id,email,full_name,requested_access_mode,notification_mode) values(${lit(eid)},${lit(aid)},'NATIVE-ASSISTED',null,'Native Assisted','ASSISTED_PASSWORD','MANUAL')`);
  const issue=()=>rpc('assisted_access_issue',{p_actor_id:actor,p_employee_id:eid,p_phone:phone,p_verification_method:'IN_PERSON_UNLOCKED_PHONE',p_reason:'Native local verification',p_purpose:uid?'RECOVERY':'ACTIVATION'});

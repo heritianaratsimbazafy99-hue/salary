@@ -4,7 +4,7 @@ Date : 11 novembre 2026.
 Statut : **implémentation locale et recette achevées**. Voir le [compte rendu de vérification](../../verification/2026-11-11-assisted-access-implementation.md). Aucun déploiement de ce parcours ni ouverture du pilote en production.
 Base examinée : `main`, commit `1c558bac616cfcbe390aca4901859a23064b8435`.
 
-Évolution demandée ensuite par le propriétaire : remplacer la saisie du ticket brut par un **lien individuel envoyé manuellement sur WhatsApp au numéro déjà vérifié**. Les sections ci-dessous intègrent cette décision ; les anciennes preuves de recette décrivent le parcours initial. Voir la [recette des liens individuels](../../verification/2026-11-11-assisted-individual-links.md). Le lien est à usage unique, valable dix minutes, et ne déclenche aucun envoi automatique.
+Évolution demandée ensuite par le propriétaire : remplacer la saisie du ticket brut par un **lien individuel envoyé manuellement sur WhatsApp au numéro déjà vérifié**. Les sections ci-dessous intègrent cette décision ; les anciennes preuves de recette décrivent le parcours initial. Voir la [recette des liens individuels](../../verification/2026-11-11-assisted-individual-links.md). Le lien est à usage unique, valable deux heures, et ne déclenche aucun envoi automatique.
 
 ## 1. Résultat attendu
 
@@ -66,7 +66,7 @@ Le numéro n'est requis qu'au moment de l'enrôlement. L'import du personnel peu
 
 ### 4.2 Activation accompagnée
 
-1. L'opérateur prépare un lien individuel valable dix minutes, le copie puis l'envoie manuellement dans la conversation WhatsApp du numéro personnel déjà vérifié. Une nouvelle émission révoque l'ancien lien.
+1. L'opérateur prépare un lien individuel valable deux heures, le copie puis l'envoie manuellement dans la conversation WhatsApp du numéro personnel déjà vérifié. Une nouvelle émission révoque l'ancien lien.
 2. Le salarié clique sur ce lien et choisit son mot de passe, sans recopier identifiant ni ticket. Phrase de passe d'au moins 15 caractères, collage et gestionnaire de mots de passe autorisés, sans renouvellement périodique arbitraire. Appliquer la politique côté serveur avant les appels Supabase Auth et vérifier les créations administratives, récupérations et changements directs par API.
 3. Le serveur valide le ticket, l'emploi, l'agence, le rôle cible et la preuve du numéro ; il réserve l'opération, prépare le compte Auth, puis finalise le rattachement.
 4. Le compte ne devient utilisable qu'une fois la configuration Auth et les états métier cohérents. Une réponse Auth indéterminée maintient le compte bloqué pour réconciliation.

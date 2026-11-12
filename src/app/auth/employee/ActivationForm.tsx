@@ -51,7 +51,7 @@ function ChoosePasswordForm({ credentials, clearCredentials }: { credentials: As
   }, {});
   useEffect(() => {
     if (!credentials) return;
-    const timer = setTimeout(clearCredentials, 10 * 60_000);
+    const timer = setTimeout(clearCredentials, 2 * 60 * 60_000);
     return () => clearTimeout(timer);
   }, [credentials, clearCredentials]);
 

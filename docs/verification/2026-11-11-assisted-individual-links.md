@@ -2,6 +2,12 @@
 
 Date : 11 novembre 2026. Évolution de l'accès accompagné, sur demande du propriétaire : remplacer la saisie d'un ticket de 64 caractères par un lien envoyé manuellement sur le WhatsApp personnel déjà vérifié.
 
+## Mise à jour du 12 novembre 2026 — validité de deux heures
+
+À la demande du propriétaire, les nouveaux liens expirent désormais **deux heures après émission**. La migration `20261112054211_assisted_access_two_hour_links.sql` est appliquée en local uniquement ; elle ne prolonge pas les liens déjà émis. Le formulaire et les messages de copie annoncent cette nouvelle durée. L'usage unique et l'invalidation à la réémission sont conservés.
+
+Vérifications ciblées : 15 tests de composants/liens passent, typage et lint ciblé passent ; la suite SQL du registre passe et annule ses fixtures. Elle contrôle l'échéance exacte de deux heures en activation, récupération et changement de numéro, ainsi que le refus des tickets expirés. Le test d'interface vérifie que le formulaire reste disponible après dix minutes et se ferme après deux heures. La recette initiale ci-dessous conserve les valeurs et preuves du 11 novembre.
+
 ## Périmètre livré
 
 - L'opérateur prépare un lien puis copie soit ce lien, soit un message prêt à coller. Aucun envoi automatique, appel à une API WhatsApp ni statut de livraison.

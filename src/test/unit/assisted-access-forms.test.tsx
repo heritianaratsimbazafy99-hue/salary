@@ -6,7 +6,7 @@ vi.mock("@/components/assisted-access/actions", () => ({ issueAccessAction: mock
 import { IssueTicketForm } from "@/components/assisted-access/OperatorForms";
 const ticket = "a".repeat(64);
 const writeText = vi.fn();
-beforeEach(() => { vi.clearAllMocks(); writeText.mockResolvedValue(undefined); Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } }); mocks.issue.mockResolvedValue({ issued: { ticket, login_identifier: "MP-0123456789ABCDEF", expires_at: new Date(Date.now() + 600_000).toISOString(), revision: 1 } }); });
+beforeEach(() => { vi.clearAllMocks(); writeText.mockResolvedValue(undefined); Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } }); mocks.issue.mockResolvedValue({ issued: { ticket, login_identifier: "MP-0123456789ABCDEF", expires_at: new Date(Date.now() + 7_200_000).toISOString(), revision: 1 } }); });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); });
 async function issue() {
   fireEvent.submit(screen.getByRole("form", { name: "Préparer un lien individuel" }));
@@ -60,7 +60,7 @@ describe("individual link operator presentation", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Lien copié");
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Copier le message WhatsApp" })); });
     expect(writeText.mock.calls[1][0]).toContain(link);
-    expect(writeText.mock.calls[1][0]).toContain("10 minutes après sa création");
+    expect(writeText.mock.calls[1][0]).toContain("2 heures après sa création");
     expect(mocks.issue).toHaveBeenCalledTimes(1);
   });
   it("offers a selectable link when automatic clipboard access is unavailable", async () => {
