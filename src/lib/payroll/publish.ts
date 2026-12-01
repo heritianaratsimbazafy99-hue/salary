@@ -64,6 +64,12 @@ export type PublishImportResult = {
 type PublishRpcResult = Omit<PublishImportResult, "emailFailedCount" | "emailSentCount" | "notificationCount" | "manualNotificationCount">;
 
 export class PublishNotFoundError extends Error {}
+/** The import contains departed employees whose lines HR has not validated. */
+export class PublishDepartureApprovalRequiredError extends Error {
+  constructor() {
+    super("Validation RH requise pour les salariés partis.");
+  }
+}
 export class PublishIdentityConflictError extends Error {}
 export class PublishConflictError extends Error {
   constructor(readonly status: string) {
@@ -108,6 +114,7 @@ export async function publishPayrollImport(input: {
   });
   if (error) {
     if (error.code === "PT422") throw new PublishIdentityConflictError(error.message);
+    if (error.code === "PT428") throw new PublishDepartureApprovalRequiredError();
     if (error.code === "40001" || error.code === "PT409" || error.code === "P0001") throw new PublishConflictError("STALE_REVIEW");
     throw new Error("Impossible de publier l'import.");
   }

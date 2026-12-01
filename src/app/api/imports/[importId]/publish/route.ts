@@ -1,10 +1,11 @@
-import { PublicationConfirmationSchema } from "@/lib/payroll/manager-review";
+import { PublicationConfirmationSchema, departureReviewPath } from "@/lib/payroll/manager-review";
 import { apiError } from "@/lib/errors";
 import { getCurrentAgencyScopedActor } from "@/lib/admin/auth";
 import { AUTH_REQUIRED_ERROR_MESSAGE, FORBIDDEN_ERROR_MESSAGE } from "@/lib/admin/permissions";
 import { recordAuditEvent } from "@/lib/audit/server";
 import {
   PublishConflictError,
+  PublishDepartureApprovalRequiredError,
   PublishNotFoundError,
   PublishIdentityConflictError,
   publishPayrollImport,
@@ -87,6 +88,16 @@ export async function POST(request: NextRequest, context: { params: Promise<{ im
 
     if (error instanceof PublishIdentityConflictError) {
       return NextResponse.json(apiError("VALIDATION_ERROR", error.message, { reason: "IDENTITY_CONFLICT" }), { status: 422 });
+    }
+
+    if (error instanceof PublishDepartureApprovalRequiredError) {
+      return NextResponse.json(
+        apiError("CONFLICT", "Validation RH requise : des salariés partis figurent dans cet import. Transmettez le lien de revue aux RH, puis publiez après leur validation.", {
+          reason: "DEPARTURE_APPROVAL_REQUIRED",
+          reviewPath: departureReviewPath(normalizedImportId),
+        }),
+        { status: 409 },
+      );
     }
 
     if (error instanceof PublishNotFoundError) {
