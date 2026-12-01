@@ -101,6 +101,50 @@ describe("buildPayslipPublishedEmail", () => {
   it("keeps server email sending out of the template module", () => {
     expect(resendNotifications).not.toHaveProperty("sendPayslipPublishedEmail");
   });
+
+  it("names the pay period in the subject and body with correct accents", () => {
+    const email = buildPayslipPublishedEmail({ employeeName: "Employee One", appUrl: "https://salary.example.com", periodStart: "2026-11-01" });
+
+    expect(email.subject).toBe("Nouvelle fiche de paie disponible — novembre 2026");
+    expect(email.html).toContain("Votre fiche de paie interne de novembre 2026 est disponible dans votre espace sécurisé.");
+    expect(email.html).not.toContain("securise");
+    expect(email.html).toContain("MadajobPay ne vous demandera jamais votre mot de passe par email.");
+    expect(email.html).toContain('href="https://salary.example.com/employee/payslips"');
+  });
+
+  it("keeps a plain-text alternative with the same link and reassurance", () => {
+    const email = buildPayslipPublishedEmail({ employeeName: "<Worker>", appUrl: "https://salary.example.com", periodStart: "2026-08-01" });
+
+    expect(email.text).toContain("Bonjour <Worker>,");
+    expect(email.text).toContain("août 2026");
+    expect(email.text).toContain("https://salary.example.com/employee/payslips");
+    expect(email.text).toContain("ne vous demandera jamais votre mot de passe");
+    expect(email.text).not.toContain("<p>");
+  });
+
+  it("falls back to the neutral wording when the period is unknown or malformed", () => {
+    for (const periodStart of [undefined, "", "2026-13-01", "novembre"]) {
+      const email = buildPayslipPublishedEmail({ employeeName: "Employee One", appUrl: "https://example.com", periodStart });
+      expect(email.subject).toBe("Nouvelle fiche de paie disponible");
+      expect(email.html).toContain("Une nouvelle fiche de paie interne est disponible dans votre espace sécurisé.");
+    }
+  });
+
+  it("announces the first payslip only when no earlier payslip exists", () => {
+    const first = buildPayslipPublishedEmail({ employeeName: "Worker", appUrl: "https://example.com", invitationToken: "token", periodStart: "2026-10-01", hasEarlierPayslips: false });
+    expect(first.html).toContain("Votre première fiche de paie (octobre 2026) est disponible.");
+    expect(first.text).toContain("Votre première fiche de paie (octobre 2026) est disponible.");
+
+    for (const hasEarlierPayslips of [true, undefined]) {
+      const later = buildPayslipPublishedEmail({ employeeName: "Worker", appUrl: "https://example.com", invitationToken: "token", periodStart: "2026-11-01", hasEarlierPayslips });
+      expect(later.html).toContain("Une nouvelle fiche de paie (novembre 2026) est disponible.");
+      expect(later.html).not.toContain("première");
+      expect(later.subject).toBe("Activez votre espace salarié MadajobPay");
+      expect(later.html).toContain("Activer mon espace salarié");
+      expect(later.html).toContain("MadajobPay ne vous demandera jamais votre mot de passe par email.");
+      expect(later.text).toContain("https://example.com/auth/invitation?token=token");
+    }
+  });
 });
 
 describe("GET /api/notifications/test", () => {
