@@ -81,9 +81,9 @@ test("launch: corrected and reimported months remain isolated, downloadable and 
       email: fixture.employeeEmail, password: fixture.password,
       expectedPath: /\/employee\/payslips$/, targetPath: "/employee/payslips",
     });
-    await expect(page.getByRole("link", { name: /2026-07-01 - 2026-07-31/ })).toHaveAttribute("aria-current", "page");
-    await page.getByRole("link", { name: /2026-06-01 - 2026-06-30/ }).click();
-    await expect(page.getByRole("link", { name: /2026-06-01 - 2026-06-30/ })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("link", { name: /juillet 2026/ })).toHaveAttribute("aria-current", "page");
+    await page.getByRole("link", { name: /juin 2026/ }).click();
+    await expect(page.getByRole("link", { name: /juin 2026/ })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("link", { name: "Télécharger PDF" })).toHaveAttribute("href", `/api/employee/payslips/${replacement!.payslip_id}/pdf`);
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("link", { name: "Télécharger PDF" }).click();
@@ -92,7 +92,7 @@ test("launch: corrected and reimported months remain isolated, downloadable and 
     const pdfPath = await downloaded.path();
     expect((await fs.readFile(pdfPath!)).subarray(0, 5).toString()).toBe("%PDF-");
     await page.emulateMedia({ media: "print" });
-    await expect(page.getByRole("article", { name: "Fiche de paie 2026-06-01 - 2026-06-30" })).toBeVisible();
+    await expect(page.getByRole("article", { name: "Fiche de paie juin 2026" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Historique publié" })).not.toBeVisible();
     await expect(page.getByRole("link", { name: "Télécharger PDF" })).not.toBeVisible();
     await expect(page.getByRole("button", { name: "Imprimer", exact: true })).not.toBeVisible();

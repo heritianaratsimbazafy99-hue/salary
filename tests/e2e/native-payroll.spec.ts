@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { formatPeriod } from "../../src/components/ui/format";
 import { PDFDocument } from "pdf-lib";
 import * as XLSX from "xlsx";
 import {
@@ -89,7 +90,7 @@ for (const format of ["airtel", "huawei"] as const) {
         targetPath: "/employee/payslips", expectedPath: /\/employee\/payslips$/,
       });
       await expect(page.getByRole("heading", { name: "Mes fiches de paie" })).toBeVisible();
-      const payslip = page.getByRole("article", { name: `Fiche de paie ${fixture.periodStart} - ${fixture.periodEnd}` });
+      const payslip = page.getByRole("article", { name: `Fiche de paie ${formatPeriod(fixture.periodStart, fixture.periodEnd)}` });
       await expect(payslip.getByRole("heading", { name: employeeName })).toBeVisible();
       const formattedNet = new Intl.NumberFormat("fr-MG", { style: "currency", currency: "MGA", maximumFractionDigits: 0 }).format(net);
       await expect(payslip.getByText(formattedNet, { exact: true })).toBeVisible();

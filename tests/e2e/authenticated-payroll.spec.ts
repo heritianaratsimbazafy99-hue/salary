@@ -55,7 +55,7 @@ test("manager publishes a payroll import and employee/HR can see it", async ({ p
     );
     await publicationReview.getByRole("button", { name: "Confirmer la publication", exact: true }).click();
     expect((await publicationResponse).status()).toBe(200);
-    await expect(page.locator('[aria-current="step"]').filter({ hasText: "Publication" })).toBeVisible({
+    await expect(page.getByRole("status").filter({ hasText: "Publication terminée" })).toBeVisible({
       timeout: 15_000,
     });
     await expect(page.getByRole("button", { name: "Publier" })).toHaveCount(0);
@@ -90,7 +90,7 @@ test("manager publishes a payroll import and employee/HR can see it", async ({ p
     await expect(page.getByText("Rina Salary")).toBeVisible();
     await expect(page.getByText("cafeteria")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Historique publié" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Télécharger CSV" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Exporter l'historique (tableur)" })).toBeVisible();
     const employeeExport = await page.context().request.get(appUrl("/api/employee/payslips/export"));
     expect(employeeExport.status()).toBe(200);
     expect(await employeeExport.text()).toContain("Rina Salary");
@@ -101,7 +101,7 @@ test("manager publishes a payroll import and employee/HR can see it", async ({ p
       password: fixture.password,
       targetPath: "/hr/analytics",
     });
-    await expect(page.getByRole("heading", { name: "Analytics paie" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Analyses de paie" })).toBeVisible();
     await expect(
       page.getByRole("row", { name: new RegExp(`Codex Audit ${fixture.suffix} Rina Salary`) }),
     ).toBeVisible();
@@ -113,7 +113,7 @@ test("manager publishes a payroll import and employee/HR can see it", async ({ p
 
     await page.goto(appUrl("/hr/audit"));
     await expect(page.getByRole("heading", { name: "Journal d'audit" })).toBeVisible();
-    await expect(page.getByText("PAYROLL_IMPORT_PUBLISHED", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Fiches de paie publiées", { exact: true }).first()).toBeVisible();
     const ownAudit = await fixture.admin.from("audit_logs").select("id").eq("action", "PAYROLL_IMPORT_PUBLISHED").eq("resource_id", importId);
     expect(ownAudit.error).toBeNull();
     expect(ownAudit.data?.length).toBeGreaterThan(0);

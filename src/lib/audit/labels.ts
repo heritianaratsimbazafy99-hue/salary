@@ -44,6 +44,8 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   PAYROLL_IMPORT_COMPLETED: "Import de paie analysé",
   PAYROLL_IMPORT_MAPPING_RESOLVED: "Colonnes de l’import classées",
   PAYROLL_IMPORT_PUBLISHED: "Fiches de paie publiées",
+  PAYROLL_IMPORT_CANCELLED: "Import de paie annulé",
+  PAYROLL_DEPARTURE_APPROVED: "Paie de salariés partis validée par la RH",
   PAYROLL_NOTIFICATIONS_RETRIED: "Notifications de paie relancées",
   "agency.created": "Agence créée",
   "agency.updated": "Agence modifiée",
