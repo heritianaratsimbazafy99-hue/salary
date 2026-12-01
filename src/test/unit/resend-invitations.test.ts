@@ -53,6 +53,8 @@ function database(options: { onEmployeeRead?: (employee: Row | undefined) => Pro
     const query = {
       select: vi.fn(() => query),
       eq: vi.fn((column: string, value: unknown) => { filters.push((row) => row[column] === value); return query; }),
+      lt: vi.fn((column: string, value: string) => { filters.push((row) => typeof row[column] === "string" && (row[column] as string) < value); return query; }),
+      limit: vi.fn((count: number) => { range = [0, count - 1]; return query; }),
       order: vi.fn(() => query),
       range: vi.fn((start: number, end: number) => { range = [start, end]; return query; }),
       update: vi.fn((value: Row) => { update = value; return query; }),
@@ -104,6 +106,16 @@ describe("POST import invitation resend", () => {
     expect(db.employees[0]).toEqual(employeeBefore);
     expect(JSON.stringify(db)).not.toContain(email.invitationToken);
     expect(JSON.stringify(mocks.audit.mock.calls)).not.toContain(email.invitationToken);
+  });
+
+  it.each([true, false])("passes the import period and earlier payslips (%s) to the invitation wording", async (hasEarlier) => {
+    const { db } = database();
+    db.payroll_imports[0].period_start = "2026-11-01";
+    db.employees[0].id = "employee-uuid";
+    db.payslips = [{ id: "current", agency_id: AGENCY, employee_id: "employee-uuid", period_start: "2026-11-01" }];
+    if (hasEarlier) db.payslips.push({ id: "earlier", agency_id: AGENCY, employee_id: "employee-uuid", period_start: "2026-10-01" });
+    await request();
+    expect(mocks.send.mock.calls[0][0]).toMatchObject({ periodStart: "2026-11-01", hasEarlierPayslips: hasEarlier });
   });
 
   it("durably throttles repeated sends, including invitations created at initial publication", async () => {

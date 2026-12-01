@@ -4,7 +4,7 @@ import { AUTH_REQUIRED_ERROR_MESSAGE, FORBIDDEN_ERROR_MESSAGE } from "@/lib/admi
 import { recordAuditEvent } from "@/lib/audit/server";
 import { publicEnv } from "@/lib/env.public";
 import { apiError } from "@/lib/errors";
-import { PublishConflictError, PublishNotFoundError } from "@/lib/payroll/publish";
+import { PublishConflictError, PublishNotFoundError, reportPublicationIssue } from "@/lib/payroll/publish";
 import { retryImportNotifications } from "@/lib/payroll/retry-notifications";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -23,7 +23,12 @@ export async function POST(request: NextRequest, context: { params: Promise<{ im
       return NextResponse.json(apiError("VALIDATION_ERROR", "Import invalide."), { status: 422 });
     }
     const { agencyId, ...counts } = await retryImportNotifications({ actor, importId, readSupabase: await createClient(), createWriteSupabase: createAdminClient });
-    await recordAuditEvent({ action: "PAYROLL_NOTIFICATIONS_RETRIED", actorProfileId: actor.id, actorRole: actor.role, agencyId, resourceId: importId, resourceType: "payroll_import", metadata: counts });
+    try {
+      await recordAuditEvent({ action: "PAYROLL_NOTIFICATIONS_RETRIED", actorProfileId: actor.id, actorRole: actor.role, agencyId, resourceId: importId, resourceType: "payroll_import", metadata: counts });
+    } catch (auditError) {
+      // Emails were already sent and journaled: report instead of inviting a resend.
+      reportPublicationIssue("retry_audit", auditError);
+    }
     return NextResponse.json({ data: counts });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";

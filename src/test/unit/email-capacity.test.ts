@@ -86,4 +86,26 @@ describe("email capacity and delivery recovery", () => {
     expect(provider.batch.mock.calls[1][1].idempotencyKey).toBe(provider.batch.mock.calls[2][1].idempotencyKey);
   });
 
+  it("treats a key reused with another payload as unconfirmed, never as a definite failure", async () => {
+    provider.send.mockResolvedValue({ data: null, error: { name: "invalid_idempotent_request", statusCode: 409, message: "private-token" } });
+    const assertion = expect(mailer.sendPayslipPublishedEmail({ ...worker(1), idempotencyKey: "payslip-notification/n-1" }))
+      .rejects.toMatchObject({ deliveryUnconfirmed: true });
+    await vi.runAllTimersAsync();
+    await assertion;
+    expect(provider.send).toHaveBeenCalledOnce();
+  });
+
+  it("renders the pay period and a plain-text part for every batched recipient", async () => {
+    provider.batch.mockImplementation(async (messages) => ({ data: { data: messages.map((_: unknown, index: number) => ({ id: `mail-${index}` })) }, error: null }));
+    await mailer.sendPayslipPublishedEmails([
+      { to: "active@example.com", employeeName: "Active", periodStart: "2026-11-01", idempotencyKey: "payslip-notification/a" },
+      { ...worker(2), periodStart: "2026-11-01", hasEarlierPayslips: true, idempotencyKey: "payslip-notification/b" },
+    ]);
+    const [active, invited] = provider.batch.mock.calls[0][0];
+    expect(active.subject).toBe("Nouvelle fiche de paie disponible — novembre 2026");
+    expect(active.text).toContain("novembre 2026");
+    expect(invited.html).toContain("Une nouvelle fiche de paie (novembre 2026) est disponible.");
+    expect(invited.text).toContain("token=private-token-2");
+  });
+
 });
