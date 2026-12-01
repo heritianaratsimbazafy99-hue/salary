@@ -28,7 +28,7 @@ export default async function Page({ params }: { params: Promise<{ importId: str
     if (error instanceof Error && error.message === AUTH_REQUIRED_ERROR_MESSAGE) redirect("/auth/login");
     throw error;
   }
-  if (!["hr_central", "super_admin"].includes(actor.role)) return <AccessDenied context="Validation de paie après départ (réservée à la RH centrale)" />;
+  if (!["hr_central", "super_admin"].includes(actor.role)) return <AccessDenied context="Validation de paie après départ (réservée à la RH centrale)" role={actor.role} />;
   const { importId } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(importId)) notFound();
   const client = await createClient();

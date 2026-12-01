@@ -24,7 +24,7 @@ export default async function PayrollValidationsPage() {
     if (error instanceof Error && error.message === AUTH_REQUIRED_ERROR_MESSAGE) redirect("/auth/login");
     throw error;
   }
-  if (!["hr_central", "super_admin"].includes(actor.role)) return <AccessDenied context="Validations de paie" />;
+  if (!["hr_central", "super_admin"].includes(actor.role)) return <AccessDenied context="Validations de paie" role={actor.role} />;
   const pending = await listPendingDepartureApprovals();
   return <AppShell role={actor.role}><div className="flex flex-col gap-6 sm:gap-8">
     <PageHeader eyebrow="Paie" title="Validations de paie" icon={UserCheck} description="Paies d’agence qui contiennent des salariés partis : elles ne peuvent pas être publiées sans votre validation." />
