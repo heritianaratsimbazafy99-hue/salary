@@ -43,8 +43,20 @@ export async function listAgencyEmployeeHistory(employeeId: string): Promise<Age
   const client = await createClient(); const { data, error } = await client.rpc("agency_employee_history", { p_employee_id: employeeId });
   if (error) throw rpcError(error, "Impossible de charger l’historique."); return (data ?? []) as AgencyEvent[];
 }
+const CREATE_FIELD_MESSAGE: Record<string, string> = {
+  matricule: "Saisissez le matricule (1 à 80 caractères ; des espaces seuls ne suffisent pas).",
+  fullName: "Saisissez le nom complet du salarié.",
+  email: "Saisissez une adresse email valide.",
+};
+/** First problem of the creation form, in plain French, so the manager knows which field to fix. */
+function createErrorMessage(issues: Array<{ path: PropertyKey[]; code: string; message: string }>) {
+  const issue = issues[0];
+  const field = String(issue?.path[0] ?? "");
+  if (issue?.code === "custom" && field === "email") return issue.message;
+  return CREATE_FIELD_MESSAGE[field] ?? "Champs invalides.";
+}
 export async function createAgencyEmployee(input: Record<string, unknown>): Promise<string> {
-  const parsed = AgencyCreateSchema.safeParse(input); if (!parsed.success) throw new Error("Champs invalides.");
+  const parsed = AgencyCreateSchema.safeParse(input); if (!parsed.success) throw new Error(createErrorMessage(parsed.error.issues));
   const actor = await requireAgencyEmployeeActor(); const { data, error } = await createAdminClient().rpc("agency_create_employee", { p_actor_id: actor.id, p_agency_id: actor.agencyId, p_matricule: parsed.data.matricule, p_email: parsed.data.email, p_full_name: parsed.data.fullName, p_requested_access_mode: parsed.data.requestedAccessMode, p_notification_mode: parsed.data.notificationMode });
   if (error || typeof data !== "string") throw error ? rpcError(error, "Création impossible.") : new Error("Création impossible."); return data;
 }

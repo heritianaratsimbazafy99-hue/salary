@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { BellRing, Eye, KeyRound, MapPin, Layers, Save, ShieldCheck, UserPlus, UsersRound } from "lucide-react";
@@ -17,6 +18,7 @@ import { listHrReferential, type HrReferential } from "@/lib/hr/referential";
 import { listReportSubscriptions, setReportSubscription } from "@/lib/hr/reporting";
 import type { HrScopedRole } from "@/lib/roles";
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Accès RH" };
 const ROLE_LABEL: Record<HrScopedRole, string> = { team_manager: "Manager RH", client_viewer: "Client (lecture)" };
 const text = (form: FormData, name: string) => String(form.get(name) || "");
 const ids = (form: FormData, name: string) => form.getAll(name).map(String).filter(Boolean);

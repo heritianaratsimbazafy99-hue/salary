@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Download } from "lucide-react";
 import { ExportPanel } from "@/components/exports/ExportPanel";
@@ -9,6 +10,7 @@ import { listAgencies } from "@/lib/admin/agencies";
 import { AUTH_REQUIRED_ERROR_MESSAGE, FORBIDDEN_ERROR_MESSAGE } from "@/lib/admin/permissions";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Exports" };
 
 export default async function ExportsPage() {
   let actor;

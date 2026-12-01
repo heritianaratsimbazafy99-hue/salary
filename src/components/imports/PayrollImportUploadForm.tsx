@@ -101,8 +101,8 @@ export function PayrollImportUploadForm({ agencyId }: { agencyId: string }) {
       <input name="agencyId" type="hidden" value={agencyId} />
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Input label="Debut de periode" name="periodStart" required type="date" />
-        <Input label="Fin de periode" name="periodEnd" required type="date" />
+        <Input label="Début de période" name="periodStart" required type="date" />
+        <Input label="Fin de période" name="periodEnd" required type="date" />
       </div>
       <div className="-mt-1 flex flex-wrap items-center gap-2 text-xs">
         <span className="inline-flex items-center gap-1.5 font-medium text-muted-foreground">

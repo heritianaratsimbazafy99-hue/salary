@@ -12,7 +12,7 @@ export function InvitationConfirmation({ candidates }: { candidates: Array<Invit
   return <section className="grid gap-3" aria-label="Destinataires de la publication">
     <div className="flex items-center gap-3">
       <span className="flex size-10 items-center justify-center rounded-xl bg-teal/12 text-teal"><Users className="size-5" aria-hidden="true" /></span>
-      <h3 className="font-display text-lg font-semibold">{candidates.length} destinataires</h3>
+      <h3 className="font-display text-lg font-semibold">{candidates.length === 1 ? "1 destinataire" : `${candidates.length} destinataires`}</h3>
     </div>
     <p className="text-sm leading-6 text-muted-foreground">Toutes les fiches valides seront publiées. Les salariés du circuit email recevront une notification ; les salariés en mode manuel seront informés par le responsable. Les lignes invalides sont exclues.</p>
     <ul className="max-h-72 divide-y divide-border overflow-y-auto rounded-2xl border border-border bg-surface-elevated">

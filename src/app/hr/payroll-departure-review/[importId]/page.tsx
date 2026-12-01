@@ -17,7 +17,7 @@ import { buttonClasses } from "@/components/ui/Button";
 import { formatDay, formatMga } from "@/components/ui/format";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Validation de paie après départ · MadajobPay" };
+export const metadata: Metadata = { title: "Validation de paie après départ" };
 const ImportSchema = z.object({ agency_id: z.string(), source_filename: z.string(), period_start: z.string(), period_end: z.string(), status: z.string() });
 const RowSchema = z.object({ id: z.string(), employee_id: z.string(), employee_name: z.string(), normalized_data: z.object({ grossAmount: z.number().finite(), deductionsTotal: z.number().finite(), netAmount: z.number().finite() }) });
 

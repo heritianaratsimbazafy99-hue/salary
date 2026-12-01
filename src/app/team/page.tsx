@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { UsersRound, Search } from "lucide-react";
 import { EmployeeDirectory } from "@/components/hr/EmployeeDirectory";
@@ -13,6 +14,7 @@ import { getCurrentHrScope, type CurrentHrScope } from "@/lib/hr/access";
 import { listDirectory } from "@/lib/hr/employees";
 import { getDashboard } from "@/lib/hr/reporting";
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Mon équipe" };
 export default async function TeamPage({ searchParams }: { searchParams?: Promise<{ q?: string; page?: string }> }) {
   let scope: CurrentHrScope;
   try { scope = await getCurrentHrScope(); }

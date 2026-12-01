@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Building2, CheckCircle2, PauseCircle, Plus, Save } from "lucide-react";
@@ -13,6 +14,7 @@ import { requireCanManageAgencies } from "@/lib/admin/auth";
 import { saveAgency, listAgencies } from "@/lib/admin/agencies";
 import { AUTH_REQUIRED_ERROR_MESSAGE, FORBIDDEN_ERROR_MESSAGE } from "@/lib/admin/permissions";
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Agences" };
 async function save(form: FormData): Promise<AdminFormResult> {
   "use server";
   try {

@@ -14,10 +14,10 @@ const toneClass: Record<Tone, string> = {
 /** Known statuses mapped to a human label, semantic tone and icon. */
 const STATUS_MAP: Record<string, { label: string; tone: Tone; icon: LucideIcon }> = {
   UPLOADED: { label: "Téléversé", tone: "neutral", icon: Upload },
-  NEEDS_MAPPING: { label: "À mapper", tone: "warning", icon: Shuffle },
+  NEEDS_MAPPING: { label: "Colonnes à classer", tone: "warning", icon: Shuffle },
   READY_FOR_PREVIEW: { label: "Prêt à publier", tone: "info", icon: Eye },
   PUBLISHED: { label: "Publié", tone: "success", icon: CheckCircle2 },
-  SUPERSEDED: { label: "Remplacé", tone: "neutral", icon: History },
+  SUPERSEDED: { label: "Remplacé ou annulé", tone: "neutral", icon: History },
   FAILED: { label: "Échec", tone: "danger", icon: XCircle },
   ACTIVE: { label: "Active", tone: "success", icon: CheckCircle2 },
   INACTIVE: { label: "Inactive", tone: "neutral", icon: PauseCircle },

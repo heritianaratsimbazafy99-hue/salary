@@ -3,6 +3,7 @@ import { CancelImportButton } from "@/components/imports/CancelImportButton";
 import { DepartedPayrollNotice } from "@/components/imports/DepartedPayrollNotice";
 import { ManualPayrollAnnouncement } from "@/components/imports/ManualPayrollAnnouncement";
 import Link from "next/link";
+import type { Metadata } from "next";
 import { AlertTriangle, ArrowLeft, CheckCircle2, Eye, FileSpreadsheet, Info, Send, Shuffle } from "lucide-react";
 
 import { ExportDownload } from "@/components/exports/ExportDownload";
@@ -18,6 +19,7 @@ import { UploadStepper } from "@/components/imports/UploadStepper";
 import { AccessDenied } from "@/components/shell/AccessDenied";
 import { AppShell } from "@/components/shell/AppShell";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { formatPeriod } from "@/components/ui/format";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Panel } from "@/components/ui/Surface";
 import { getCurrentAgencyScopedActor } from "@/lib/admin/auth";
@@ -29,6 +31,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Rapport d’import" };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -38,18 +41,6 @@ type PageProps = {
 };
 
 const PENDING_STATUSES = ["UPLOADED", "NEEDS_MAPPING", "READY_FOR_PREVIEW"];
-const dayFormatter = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-function formatImportPeriod(start: string, end: string) {
-  const from = new Date(`${start}T00:00:00Z`);
-  const to = new Date(`${end}T00:00:00Z`);
-  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return `${start} – ${end}`;
-  const nextDay = new Date(to.getTime() + 86_400_000);
-  if (from.getUTCDate() === 1 && nextDay.getUTCDate() === 1 && from.getUTCMonth() === to.getUTCMonth() && from.getUTCFullYear() === to.getUTCFullYear()) {
-    return new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }).format(from);
-  }
-  return `${dayFormatter.format(from)} → ${dayFormatter.format(to)}`;
-}
-
 type ImportRecord = {
   agency_id?: unknown;
   id?: unknown;
@@ -166,7 +157,7 @@ export default async function ImportDetailPage({ params, searchParams }: PagePro
           eyebrow="Espace manager"
           title="Rapport d'import"
           icon={FileSpreadsheet}
-          description={`${payrollImport.sourceFilename} · ${formatImportPeriod(payrollImport.periodStart, payrollImport.periodEnd)}`}
+          description={`${payrollImport.sourceFilename} · ${formatPeriod(payrollImport.periodStart, payrollImport.periodEnd)}`}
           actions={
             payrollImport.status === "READY_FOR_PREVIEW" ? (
               <PublishImportButton importId={payrollImport.id} />
@@ -218,7 +209,7 @@ export default async function ImportDetailPage({ params, searchParams }: PagePro
           <Panel
             icon={Shuffle}
             tone="amber"
-            title="Mapping des colonnes"
+            title="Classement des colonnes"
             titleId="mapping-title"
             description="Indiquez à quoi correspond chaque colonne inconnue du fichier. Ce choix est mémorisé pour les prochains imports de l'agence."
           >

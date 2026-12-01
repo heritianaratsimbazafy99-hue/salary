@@ -146,7 +146,7 @@ describe("InvitationConfirmation", () => {
       }),
     );
 
-    expect(screen.getByRole("heading", { name: "1 destinataires" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "1 destinataire" })).toBeTruthy();
     expect(screen.getByText("Three")).toBeTruthy();
     expect(screen.getByText("three@example.com")).toBeTruthy();
 

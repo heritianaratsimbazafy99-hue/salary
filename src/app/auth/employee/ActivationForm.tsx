@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { startTransition, useActionState, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import { parseAssistedAccessFragment, type AssistedAccessLinkCredentials } from "@/lib/auth/assisted-access-link";
 import { employeeChoosePassword, type EmployeePasswordFormState } from "./actions";
 
@@ -59,8 +59,8 @@ function ChoosePasswordForm({ credentials, clearCredentials }: { credentials: As
   if (!credentials) return <div className="mt-6 text-sm leading-7"><p role="status">Ouvrez le lien individuel transmis par les RH pour choisir votre mot de passe. S’il a expiré ou a déjà été utilisé, demandez un nouveau lien à votre agence.</p>{state.error ? <p role="alert" className="mt-3 text-danger">{state.error}</p> : null}</div>;
   return <form action={submit} className="mt-6 grid gap-5" aria-label="Choisir mon mot de passe">
     <fieldset disabled={pending} className="grid min-w-0 gap-5">
-      <Input label="Votre nouveau mot de passe" name="password" type="password" required minLength={15} maxLength={1024} autoComplete="new-password" hint="Au moins 15 caractères, 72 octets maximum : les accents et emoji occupent plusieurs octets. Une phrase personnelle convient ; collage et gestionnaires autorisés." />
-      <Input label="Confirmer le mot de passe" name="confirmation" type="password" required minLength={15} maxLength={1024} autoComplete="new-password" />
+      <PasswordInput label="Votre nouveau mot de passe" name="password" required minLength={15} maxLength={1024} autoComplete="new-password" hint="15 caractères minimum. Une courte phrase personnelle convient. Vous pouvez coller le mot de passe ou utiliser un gestionnaire de mots de passe." />
+      <PasswordInput label="Confirmer le mot de passe" name="confirmation" required minLength={15} maxLength={1024} autoComplete="new-password" />
       <Button type="submit">{pending ? "Vérification…" : "Enregistrer mon mot de passe"}</Button>
     </fieldset>{state.error ? <p role="alert" className="text-sm text-danger">{state.error}</p> : null}
   </form>;

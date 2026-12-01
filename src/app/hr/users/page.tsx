@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -6,6 +7,7 @@ import { AppShell } from "@/components/shell/AppShell";
 import { Building2, ChevronLeft, ChevronRight, Save, Search, ShieldCheck, UserCog, UserPlus, Users } from "lucide-react";
 import { HeaderStat, PageHeader } from "@/components/shell/PageHeader";
 import { Button, buttonClasses } from "@/components/ui/Button";
+import { ConfirmSubmitButton } from "@/components/ui/ConfirmSubmitButton";
 import { Input, fieldClass, labelClass, switchClass } from "@/components/ui/Input";
 import { Avatar, EmptyState, Panel } from "@/components/ui/Surface";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -15,6 +17,7 @@ import { listAgencies, type Agency } from "@/lib/admin/agencies";
 import { AUTH_REQUIRED_ERROR_MESSAGE, FORBIDDEN_ERROR_MESSAGE } from "@/lib/admin/permissions";
 import { createAgencyManager, listAgencyManagers, listEmployeeAccess, setEmployeeAccess, updateAgencyManager } from "@/lib/admin/users";
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Responsables d’agence" };
 const text = (form: FormData, name: string) => String(form.get(name) || "");
 async function saveManager(form: FormData): Promise<AdminFormResult> {
   "use server";
@@ -100,7 +103,9 @@ export default async function UsersPage({ searchParams }: { searchParams?: Promi
             <div className="flex min-w-0 max-w-full flex-1 items-center gap-3 [overflow-wrap:anywhere]"><Avatar name={employee.full_name} /><div className="min-w-0"><h3 className="font-semibold">{employee.full_name}</h3><p className="text-sm text-muted-foreground">{employee.employee_id} · {employee.email ?? "Sans email"}</p><p className="mt-1 flex flex-wrap items-center gap-2 text-sm"><span className="inline-flex items-center gap-1 text-muted-foreground"><Building2 className="size-3.5" aria-hidden="true" />{agencyName(employee.agency_id)}</span><span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${employee.is_active ? "bg-success/12 text-success" : "bg-muted text-muted-foreground"}`}>{employee.is_active ? "Accès actif" : "Accès désactivé"}</span></p></div></div>
             <AdminForm action={changeEmployeeAccess} label={`Accès de ${employee.full_name}`} className="grid gap-2">
               <input type="hidden" name="id" value={employee.id} /><input type="hidden" name="isActive" value={String(!employee.is_active)} />
-              <Button type="submit" size="sm" variant={employee.is_active ? "danger" : "secondary"}>{employee.is_active ? "Désactiver l’accès" : "Réactiver l’accès"}</Button>
+              {employee.is_active
+                ? <ConfirmSubmitButton confirmLabel="Confirmer la désactivation" message={<>Désactiver l’accès de <strong>{employee.full_name}</strong> à {agencyName(employee.agency_id)} ? Ses fiches de l’agence deviennent inaccessibles immédiatement, même dans une session ouverte.</>}>Désactiver l’accès</ConfirmSubmitButton>
+                : <Button type="submit" variant="secondary">Réactiver l’accès</Button>}
             </AdminForm>
           </article></li>)}
         </ul>

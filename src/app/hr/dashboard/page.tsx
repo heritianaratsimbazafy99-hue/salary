@@ -15,7 +15,7 @@ import { AUTH_REQUIRED_ERROR_MESSAGE, FORBIDDEN_ERROR_MESSAGE } from "@/lib/admi
 import { getDashboard } from "@/lib/hr/reporting";
 import { listPendingDepartureApprovals } from "@/lib/payroll/departure-approvals";
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Tableau de bord RH · MadajobPay" };
+export const metadata: Metadata = { title: "Tableau de bord RH" };
 export default async function HrDashboardPage({ searchParams }: { searchParams?: Promise<{ agencyId?: string; month?: string }> }) {
   let actor: Awaited<ReturnType<typeof requireCanManageHrReferential>>;
   try { actor = await requireCanManageHrReferential(); }

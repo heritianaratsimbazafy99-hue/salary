@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { CalendarDays, ChevronRight, Download, FileText, History, TrendingUp, Wallet } from "lucide-react";
+import { CalendarDays, ChevronRight, FileSpreadsheet, FileText, History, TrendingUp, Wallet } from "lucide-react";
+import type { Metadata } from "next";
 
 import { PayslipView } from "@/components/payslips/PayslipView";
 import { PrintPayslipButton } from "@/components/payslips/PrintPayslipButton";
@@ -8,9 +9,8 @@ import { DownloadPayslipPdfButton } from "@/components/payslips/DownloadPayslipP
 import { AccessDenied } from "@/components/shell/AccessDenied";
 import { AppShell } from "@/components/shell/AppShell";
 import { HeaderStat, PageHeader } from "@/components/shell/PageHeader";
-import { buttonClasses } from "@/components/ui/Button";
 import { ColumnChart } from "@/components/ui/Charts";
-import { formatCompact, formatMga, formatMonthLong, formatMonthShort } from "@/components/ui/format";
+import { formatCompact, formatDate, formatMga, formatMonthShort } from "@/components/ui/format";
 import { EmptyState, Panel } from "@/components/ui/Surface";
 import {
   AUTH_REQUIRED_ERROR_MESSAGE,
@@ -21,6 +21,8 @@ import { createClient } from "@/lib/supabase/server";
 import styles from "./page.module.css";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Mes fiches de paie" };
 
 export default async function EmployeePayslipsPage({
   searchParams,
@@ -73,13 +75,25 @@ export default async function EmployeePayslipsPage({
                 ? `Bonjour ${firstName} — consultez et téléchargez vos fiches internes publiées.`
                 : "Consultez et téléchargez vos fiches internes publiées."
             }
-            actions={payslips.length > 0 ? <DownloadPayslipsLink /> : null}
           >
             {latest ? (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
-                <HeaderStat className="col-span-2 sm:col-span-1" icon={Wallet} label="Dernier net" value={formatMga(latest.netAmount)} />
+              // With a single payslip the average equals the latest net, so it is not repeated.
+              <div className={`grid grid-cols-2 gap-2 sm:gap-3 ${payslips.length > 1 ? "sm:grid-cols-3" : ""}`}>
+                <HeaderStat
+                  className={payslips.length > 1 ? "col-span-2 sm:col-span-1" : ""}
+                  icon={Wallet}
+                  label="Dernier net"
+                  value={formatMga(latest.netAmount)}
+                />
                 <HeaderStat icon={FileText} label="Fiches disponibles" value={payslips.length} />
-                <HeaderStat icon={TrendingUp} label="Net moyen" value={formatMga(averageNet)} />
+                {payslips.length > 1 ? (
+                  <HeaderStat
+                    className="col-span-2 sm:col-span-1"
+                    icon={TrendingUp}
+                    label={`Net moyen sur ${payslips.length} fiches`}
+                    value={formatMga(averageNet)}
+                  />
+                ) : null}
               </div>
             ) : null}
           </PageHeader>
@@ -90,9 +104,9 @@ export default async function EmployeePayslipsPage({
               <div
                 className={`${styles.controls} flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-surface/80 px-4 py-3 shadow-[var(--shadow-xs)] backdrop-blur`}
               >
-                <p className="flex items-center gap-2 text-sm font-semibold capitalize text-foreground">
+                <p className="flex items-center gap-2 text-sm font-semibold first-letter:uppercase text-foreground">
                   <CalendarDays className="size-4 text-primary" aria-hidden="true" />
-                  {formatMonthLong(selectedPayslip.periodStart)}
+                  {selectedPayslip.periodLabel}
                 </p>
                 <div className="flex flex-wrap items-start gap-2">
                   <DownloadPayslipPdfButton key={selectedPayslip.id} payslipId={selectedPayslip.id} />
@@ -124,11 +138,15 @@ export default async function EmployeePayslipsPage({
   );
 }
 
-function DownloadPayslipsLink() {
+/** Discreet secondary export: the whole history as a spreadsheet file (CSV). */
+function ExportHistoryLink() {
   return (
-    <a className={buttonClasses({ variant: "secondary" })} href="/api/employee/payslips/export">
-      <Download className="size-4" aria-hidden="true" />
-      Télécharger CSV
+    <a
+      className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      href="/api/employee/payslips/export"
+    >
+      <FileSpreadsheet className="size-4" aria-hidden="true" />
+      Exporter l&apos;historique (tableur)
     </a>
   );
 }
@@ -165,7 +183,15 @@ function PayslipHistory({ payslips, selectedId }: { payslips: EmployeePayslip[];
   const maxNet = Math.max(1, ...payslips.map((payslip) => payslip.netAmount));
 
   return (
-    <Panel icon={History} title="Historique publié" description={`${payslips.length} fiche(s) disponible(s) pendant un an.`}>
+    <Panel
+      icon={History}
+      title="Historique publié"
+      description={
+        payslips.length === 1
+          ? "1 fiche disponible pendant un an."
+          : `${payslips.length} fiches disponibles pendant un an.`
+      }
+    >
       <ul className="stagger grid grid-cols-1 gap-2">
         {payslips.map((payslip) => {
           const isSelected = payslip.id === selectedId;
@@ -206,6 +232,9 @@ function PayslipHistory({ payslips, selectedId }: { payslips: EmployeePayslip[];
           );
         })}
       </ul>
+      <div className="mt-3 border-t border-border pt-2">
+        <ExportHistoryLink />
+      </div>
     </Panel>
   );
 }
@@ -222,8 +251,8 @@ function MonthTile({ isoDate, active }: { isoDate: string; active: boolean }) {
         active ? "bg-primary text-primary-foreground shadow-[var(--shadow-sm)]" : "bg-muted text-foreground"
       }`}
     >
-      <span className="text-[0.62rem] font-bold uppercase tracking-wide">{monthName}</span>
-      <span className={`mt-1 text-[0.62rem] ${active ? "text-primary-foreground/75" : "text-muted-foreground"}`}>{year}</span>
+      <span className="text-xs font-bold uppercase">{monthName}</span>
+      <span className={`mt-0.5 text-xs ${active ? "text-primary-foreground/75" : "text-muted-foreground"}`}>{year}</span>
     </span>
   );
 }
@@ -235,7 +264,7 @@ function EmptyPayslipState() {
       title="Aucune fiche publiée"
       description={
         <>
-          Aucune fiche de paie publiee n&apos;est disponible pour votre compte. Vous serez notifié
+          Aucune fiche de paie publiée n&apos;est disponible pour votre compte. Vous serez notifié
           dès qu&apos;une nouvelle fiche sera prête.
         </>
       }
@@ -249,10 +278,4 @@ function ForbiddenEmployeeAccess() {
 
 function hasErrorMessage(error: unknown, message: string): error is Error {
   return error instanceof Error && error.message === message;
-}
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("fr-MG", {
-    dateStyle: "medium",
-  }).format(new Date(value));
 }

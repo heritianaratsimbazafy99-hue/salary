@@ -47,15 +47,15 @@ test("new employee activates from delivered invitation, reads payslip and signs 
       password: fixture.password,
       targetPath: "/manager/imports",
     });
-    await page.getByLabel("Debut de periode").fill(fixture.periodStart);
-    await page.getByLabel("Fin de periode").fill(fixture.periodEnd);
+    await page.getByLabel("Début de période").fill(fixture.periodStart);
+    await page.getByLabel("Fin de période").fill(fixture.periodEnd);
     await page.getByLabel("Fichier Excel").setInputFiles(workbookPath);
     await page.getByRole("button", { name: "Importer", exact: true }).click();
     await page.waitForURL(/\/manager\/imports\/[0-9a-f-]+$/);
     const importPath = new URL(page.url()).pathname;
-    await page.getByLabel("Categorie").selectOption("BENEFIT");
-    await page.getByRole("button", { name: "Enregistrer les mappings" }).click();
-    await expect(page.getByRole("heading", { name: "Mapping des colonnes" })).toHaveCount(0);
+    await page.getByLabel("Catégorie").selectOption("BENEFIT");
+    await page.getByRole("button", { name: "Enregistrer le classement des colonnes" }).click();
+    await expect(page.getByRole("heading", { name: "Classement des colonnes" })).toHaveCount(0);
     await page.getByRole("button", { name: "Publier", exact: true }).click();
     const publicationReview = page.getByRole("dialog", { name: "Vérifier avant publication" });
     await expect(publicationReview.getByText(fixture.employeeEmail, { exact: true })).toBeVisible();

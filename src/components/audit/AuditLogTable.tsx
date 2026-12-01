@@ -16,9 +16,10 @@ import {
   UserX,
 } from "lucide-react";
 
-import { formatTime } from "@/components/ui/format";
+import { DISPLAY_TIME_ZONE } from "@/components/ui/format";
 import { EmptyState } from "@/components/ui/Surface";
 import { toneTile, type Tone } from "@/components/ui/tones";
+import { AUDIT_ACTION_LABEL, auditResourceLabel, auditRoleLabel } from "@/lib/audit/labels";
 
 type AuditLog = {
   id: string;
@@ -26,6 +27,9 @@ type AuditLog = {
   action: string;
   resourceType: string;
   createdAt: string;
+  actorName?: string | null;
+  agencyName?: string | null;
+  employeeName?: string | null;
 };
 
 const ROLE_TONE: Record<string, Tone> = {
@@ -37,7 +41,7 @@ const ROLE_TONE: Record<string, Tone> = {
   client_viewer: "neutral",
 };
 
-/** Human description + icon for an audit action code (raw code stays visible). */
+/** Family description + icon for an audit action code (the exact label comes from AUDIT_ACTION_LABEL). */
 export function describeAuditAction(action: string): { title: string; icon: LucideIcon; tone: Tone } {
   const rules: Array<[RegExp, string, LucideIcon, Tone]> = [
     [/^hr_document\.withdrawn$/, "Document RH retiré", UserX, "danger"],
@@ -71,22 +75,32 @@ export function describeAuditAction(action: string): { title: string; icon: Luci
     : { title: "Action enregistrée", icon: ScrollText, tone: "neutral" };
 }
 
+// Group and label days in Madagascar time so an evening event never lands on the next day.
+const dayKeyFormat = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: DISPLAY_TIME_ZONE });
+const dayLabelFormat = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: DISPLAY_TIME_ZONE });
+const timeFormat = new Intl.DateTimeFormat("fr-FR", { timeStyle: "short", timeZone: DISPLAY_TIME_ZONE });
+
 function dayKey(value: string) {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toISOString().slice(0, 10);
+  return Number.isNaN(date.getTime()) ? value : dayKeyFormat.format(date);
 }
 
 function dayLabel(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(date);
+  return dayLabelFormat.format(date);
+}
+
+function timeLabel(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : timeFormat.format(date);
 }
 
 /** Audit journal rendered as a day-grouped timeline. */
 export function AuditLogTable({ logs }: { logs: AuditLog[] }) {
   if (logs.length === 0) {
     return (
-      <EmptyState icon={ScrollText} title="Aucun evenement d'audit." description="Les actions sensibles apparaîtront ici dès qu'elles seront réalisées." />
+      <EmptyState icon={ScrollText} title="Aucun événement d’audit." description="Les actions sensibles apparaîtront ici dès qu’elles seront réalisées." />
     );
   }
 
@@ -100,12 +114,15 @@ export function AuditLogTable({ logs }: { logs: AuditLog[] }) {
     <div className="grid gap-6">
       {[...groups.entries()].map(([key, entries]) => (
         <section aria-label={dayLabel(entries[0]!.createdAt)} key={key}>
-          <p className="sticky top-16 z-10 mb-3 inline-flex rounded-full border border-border bg-surface/90 px-3 py-1 text-xs font-bold text-muted-foreground shadow first-letter:uppercase-[var(--shadow-xs)] backdrop-blur lg:top-2">
+          <p className="sticky top-16 z-10 mb-3 inline-flex rounded-full border border-border bg-surface/90 px-3 py-1 text-xs font-bold text-muted-foreground shadow-[var(--shadow-xs)] backdrop-blur first-letter:uppercase lg:top-2">
             {dayLabel(entries[0]!.createdAt)}
           </p>
           <ol className="relative grid gap-3 pl-6 before:absolute before:bottom-3 before:left-[0.6875rem] before:top-3 before:w-px before:bg-border">
             {entries.map((log) => {
               const meta = describeAuditAction(log.action);
+              const label = AUDIT_ACTION_LABEL[log.action] ?? meta.title;
+              const role = auditRoleLabel(log.actorRole);
+              const target = [log.employeeName, log.agencyName].filter(Boolean).join(" · ");
               return (
                 <li className="relative" key={log.id}>
                   <span aria-hidden="true" className="absolute -left-6 top-5 size-2.5 rounded-full border-2 border-surface bg-primary/50 ring-2 ring-border" />
@@ -115,20 +132,21 @@ export function AuditLogTable({ logs }: { logs: AuditLog[] }) {
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <h3 className="font-display text-sm font-semibold">{meta.title}</h3>
+                        <h3 className="font-display text-sm font-semibold" title={log.action}>{label}</h3>
                         <time className="text-xs font-medium tabular-nums text-muted-foreground" dateTime={log.createdAt}>
-                          {formatTime(log.createdAt)}
+                          {timeLabel(log.createdAt)}
                         </time>
                       </div>
+                      <p className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                        Par <span className="font-semibold text-foreground">{log.actorName ?? role}</span>
+                        {target ? <> · concerne <span className="font-semibold text-foreground">{target}</span></> : null}
+                      </p>
                       <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-                        <span className="inline-flex min-w-0 max-w-full items-center rounded-md bg-primary/[0.06] px-2 py-0.5 font-mono font-medium text-primary [overflow-wrap:anywhere]">
-                          {log.action}
-                        </span>
                         <span className={`inline-flex items-center rounded-full px-2 py-0.5 font-semibold ${toneTile[ROLE_TONE[log.actorRole ?? ""] ?? "neutral"]}`}>
-                          {log.actorRole ?? "Systeme"}
+                          {role}
                         </span>
-                        <span className="inline-flex min-w-0 max-w-full items-center rounded-md px-2 py-0.5 font-mono text-muted-foreground ring-1 ring-border [overflow-wrap:anywhere]">
-                          {log.resourceType}
+                        <span className="inline-flex min-w-0 max-w-full items-center rounded-md px-2 py-0.5 text-muted-foreground ring-1 ring-border [overflow-wrap:anywhere]">
+                          {auditResourceLabel(log.resourceType)}
                         </span>
                       </div>
                     </div>

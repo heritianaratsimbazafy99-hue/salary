@@ -84,11 +84,11 @@ export function PayslipView({
         <div className="flex min-w-0 items-center gap-3.5">
           <Avatar name={employeeName} size="lg" />
           <div className="min-w-0">
-            <p className="text-[0.68rem] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
               Version publiée
             </p>
             <h2 className="font-display text-xl font-bold tracking-tight [overflow-wrap:anywhere]">{employeeName}</h2>
-            <p className="text-sm text-muted-foreground">{periodLabel}</p>
+            <p className="text-sm text-muted-foreground first-letter:uppercase">{periodLabel}</p>
           </div>
         </div>
         <div className="flex flex-col items-end gap-2">
@@ -96,7 +96,8 @@ export function PayslipView({
             <BadgeCheck className="size-3.5" aria-hidden="true" />
             Publiée
           </span>
-          {periodStart ? (
+          {/* Only repeat the month when the period label does not already say it. */}
+          {periodStart && formatMonthLong(periodStart) !== periodLabel ? (
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold capitalize text-muted-foreground">
               <CalendarClock className="size-3.5" aria-hidden="true" />
               {formatMonthLong(periodStart)}
@@ -111,7 +112,7 @@ export function PayslipView({
           <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 size-40 rounded-full border-[18px] border-primary-foreground/[0.06]" />
           <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="flex items-center gap-2 text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-primary-foreground/75">
+              <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-primary-foreground/80">
                 <Wallet className="size-4 text-accent" aria-hidden="true" />
                 Net à payer
               </p>
@@ -132,7 +133,7 @@ export function PayslipView({
                 ]}
               >
                 <span className="font-display text-lg font-bold leading-none">{Math.round(netShare * 100)}%</span>
-                <span className="text-[0.6rem] font-semibold uppercase tracking-wider text-primary-foreground/70">du brut</span>
+                <span className="text-xs font-semibold text-primary-foreground/80">du brut</span>
               </DonutChart>
               <ul className="grid gap-1.5 text-xs" aria-hidden="true">
                 <li className="flex items-center gap-2">
@@ -166,7 +167,7 @@ export function PayslipView({
         <h3 className="font-display text-base font-semibold">Éléments de paie</h3>
         {payItems.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">
-            Aucun element de paie publie pour cette periode.
+            Aucun élément de paie publié pour cette période.
           </p>
         ) : (
           <div className="mt-4 grid gap-5">

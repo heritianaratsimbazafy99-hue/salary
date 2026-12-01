@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import { z } from "zod";
 
+import { AuthHelpLink, LoginModeSwitch } from "@/components/auth/LoginModeSwitch";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Reveal } from "@/components/marketing/Reveal";
 
@@ -24,6 +26,8 @@ import { buildMagicLinkOtpOptions } from "@/lib/auth/magic-link";
 import { magicLinkFailureCode } from "@/lib/auth/errors";
 import { getPublicSupabaseConfig } from "@/lib/env.public";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "Connexion" };
 
 const LoginFormSchema = z.object({
   email: z.string().trim().email(),
@@ -260,13 +264,10 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           <h1 className="mt-5 font-display text-2xl font-bold tracking-tight sm:text-3xl">
             Connexion à MadajobPay
           </h1>
-          <nav aria-label="Mode de connexion" className="mt-5 grid gap-3 text-sm">
-            <Link href="/auth/employee/login" className="rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 font-semibold text-primary">Identifiant salarié et mot de passe</Link>
-            <a href="#email" className="rounded-xl border border-border px-4 py-3 font-semibold">Recevoir un lien par email</a>
-          </nav>
-          <p className="mt-3 text-sm leading-6 text-muted-foreground">
-            Saisissez votre adresse professionnelle. Nous vous envoyons un lien de connexion
-            sécurisé.
+          <LoginModeSwitch current="email" />
+          <p className="mt-4 text-sm leading-6 text-muted-foreground">
+            Saisissez l&apos;adresse email à laquelle vous recevez vos fiches. Nous vous envoyons un
+            lien de connexion sécurisé.
           </p>
 
           {message ? (
@@ -325,6 +326,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             <Clock className="size-3.5 shrink-0" aria-hidden="true" />
             Le lien est valable un court instant. Vous pouvez en demander un nouveau à tout moment.
           </p>
+          <AuthHelpLink className="mt-2" />
 
           <ul className="mt-6 grid gap-2 border-t border-border pt-5 lg:hidden">
             {REASSURANCE.map((item) => (

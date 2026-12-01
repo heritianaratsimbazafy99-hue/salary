@@ -110,7 +110,7 @@ export function ColumnMappingForm({ importId, unknownColumns }: Props) {
             </div>
             <ArrowRight className="mb-3 hidden size-5 text-muted-foreground md:block" aria-hidden="true" />
             <label className="grid min-w-0 gap-2 text-sm font-medium" htmlFor={labelId}>
-              Libelle
+              Libellé
               <input
                 className={fieldClass}
                 defaultValue={column}
@@ -119,7 +119,7 @@ export function ColumnMappingForm({ importId, unknownColumns }: Props) {
               />
             </label>
             <label className="grid min-w-0 gap-2 text-sm font-medium" htmlFor={categoryId}>
-              Categorie
+              Catégorie
               <select
                 className={fieldClass}
                 id={categoryId}
@@ -139,7 +139,7 @@ export function ColumnMappingForm({ importId, unknownColumns }: Props) {
       <div className="flex flex-wrap items-center gap-3">
         <Button disabled={isSubmitting} type="submit">
           {isSubmitting ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Save className="size-4" aria-hidden="true" />}
-          {isSubmitting ? "Enregistrement" : "Enregistrer les mappings"}
+          {isSubmitting ? "Enregistrement" : "Enregistrer le classement des colonnes"}
         </Button>
         {message ? (
           <p className={`text-sm ${hasError ? "text-danger" : "text-muted-foreground"}`} role={hasError ? "alert" : "status"}>

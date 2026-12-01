@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { KeyRound } from "lucide-react";
@@ -11,6 +12,7 @@ import { AUTH_REQUIRED_ERROR_MESSAGE, FORBIDDEN_ERROR_MESSAGE } from "@/lib/admi
 import { assistedEnrollmentEnabled, getAssistedAccessStatus, listAssistedRecoveryRequests } from "@/lib/employees/assisted-access";
 import { getEmployeeFileForHr } from "@/lib/hr/employees";
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Accès accompagné du collaborateur" };
 export default async function HrAccessPage({ params }: { params: Promise<{ employeeId: string }> }) {
   let actor;
   try { actor = await requireCanManageHrReferential(); } catch (error) {

@@ -35,8 +35,8 @@ test("RH lowercase matricule publishes through the real XLSX parser on the same 
 
     const workbookPath = await createPayrollWorkbook(testInfo, { employeeEmail: fixture.employeeEmail, periodEnd: fixture.periodEnd, periodStart: fixture.periodStart, suffix: fixture.suffix });
     await signInAsE2EUser(page, { email: fixture.manager.email, password: fixture.password, targetPath: "/manager/imports", expectedPath: /\/manager\/imports$/ });
-    await page.getByLabel("Debut de periode").fill(fixture.periodStart);
-    await page.getByLabel("Fin de periode").fill(fixture.periodEnd);
+    await page.getByLabel("Début de période").fill(fixture.periodStart);
+    await page.getByLabel("Fin de période").fill(fixture.periodEnd);
     await page.getByLabel("Fichier Excel").setInputFiles(workbookPath);
     await page.getByRole("button", { name: "Importer" }).click();
     await page.waitForURL(/\/manager\/imports\/[0-9a-f-]+$/);
@@ -44,8 +44,8 @@ test("RH lowercase matricule publishes through the real XLSX parser on the same 
     await expect(page.getByLabel("100 % des lignes sont valides.")).toBeVisible();
     const imported = await fixture.admin.from("payroll_imports").select("valid_row_count,invalid_row_count,unknown_employee_count").eq("id", importId).single();
     expect(imported.data).toEqual({ valid_row_count: 1, invalid_row_count: 0, unknown_employee_count: 0 });
-    await page.getByLabel("Categorie").selectOption("BENEFIT");
-    await page.getByRole("button", { name: "Enregistrer les mappings" }).click();
+    await page.getByLabel("Catégorie").selectOption("BENEFIT");
+    await page.getByRole("button", { name: "Enregistrer le classement des colonnes" }).click();
     await page.getByRole("button", { name: "Publier", exact: true }).click();
     const review = page.getByRole("dialog", { name: "Vérifier avant publication" });
     await expect(review.getByText(fixture.employeeEmail, { exact: true })).toBeVisible();

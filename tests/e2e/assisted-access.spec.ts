@@ -70,8 +70,8 @@ test("no-email employee activates privately, reads a published PDF, and recovery
     const matricule = `MAN-${fixture.suffix.slice(-6).toUpperCase()}`;
     await page.getByLabel("Matricule", { exact: true }).fill(matricule);
     await page.getByLabel("Nom complet", { exact: true }).fill(name);
-    await page.getByLabel("Mode d’accès souhaité").selectOption("ASSISTED_PASSWORD");
-    await page.getByLabel("Information des nouvelles fiches").selectOption("MANUAL");
+    await page.getByLabel("Comment le salarié se connecte").selectOption("ASSISTED_PASSWORD");
+    await page.getByLabel("Comment il apprend qu’une fiche est disponible").selectOption("MANUAL");
     await page.getByRole("button", { name: "Créer le salarié", exact: true }).click();
     await expect(page).toHaveURL(/\/manager\/employees\/[0-9a-f-]+$/, { timeout: 20_000 });
     const employeeId = page.url().split("/").at(-1)!;
@@ -123,8 +123,8 @@ test("no-email employee activates privately, reads a published PDF, and recovery
       Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => { document.documentElement.dataset.copiedAnnouncement = text; } } });
     });
     await page.goto("/manager/imports");
-    await page.getByLabel("Debut de periode").fill(fixture.periodStart);
-    await page.getByLabel("Fin de periode").fill(fixture.periodEnd);
+    await page.getByLabel("Début de période").fill(fixture.periodStart);
+    await page.getByLabel("Fin de période").fill(fixture.periodEnd);
     await page.getByLabel("Fichier Excel").setInputFiles(workbookPath);
     await page.getByRole("button", { name: "Importer", exact: true }).click();
     await expect(page).toHaveURL(/\/manager\/imports\/[0-9a-f-]+$/, { timeout: 30_000 });
@@ -255,8 +255,8 @@ test("native Airtel mixed payroll publishes both fiches and sends only the legac
     const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
     const outboundBefore = await (await page.request.get("http://127.0.0.1:55428/stats")).json() as { requests: number; accepted: number };
     await signInAsE2EUser(page, { email: fixture.manager.email, password: fixture.password, targetPath: "/manager/imports", expectedPath: /\/manager\/imports$/ });
-    await page.getByLabel("Debut de periode").fill(fixture.periodStart);
-    await page.getByLabel("Fin de periode").fill(fixture.periodEnd);
+    await page.getByLabel("Début de période").fill(fixture.periodStart);
+    await page.getByLabel("Fin de période").fill(fixture.periodEnd);
     await page.getByLabel("Fichier Excel").setInputFiles({ name: "synthetic-airtel-mixed.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer });
     await page.getByRole("button", { name: "Importer", exact: true }).click();
     await expect(page).toHaveURL(/\/manager\/imports\/[0-9a-f-]+$/, { timeout: 30_000 });

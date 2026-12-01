@@ -1,7 +1,7 @@
 import { Building2, CalendarRange, Coins, Landmark, PieChart, Table2, TrendingUp, Users, Wallet } from "lucide-react";
 
 import { BarList, ChartLegend, ColumnChart, DonutChart } from "@/components/ui/Charts";
-import { formatCompact, formatCount, formatMga, formatMonthShort } from "@/components/ui/format";
+import { formatCompact, formatCount, formatMga, formatMonthShort, formatPeriod } from "@/components/ui/format";
 import { EmptyState, Panel, StatCard } from "@/components/ui/Surface";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/Table";
 import { summarizeAnalytics, type PayrollAnalyticsRow } from "@/lib/analytics/queries";
@@ -26,7 +26,6 @@ export function PayrollAnalytics({ rows }: { rows: PayrollAnalyticsRow[] }) {
 
   return (
     <section className="grid gap-6">
-      <p className="text-sm text-muted-foreground">Accès réservé RH centrale et super admin.</p>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Brut total" value={formatMga(summary.grossTotal)} icon={Coins} tone="teal" />
         <StatCard label="Net total" value={formatMga(summary.netTotal)} icon={Wallet} tone="primary" emphasis />
@@ -71,7 +70,7 @@ export function PayrollAnalytics({ rows }: { rows: PayrollAnalyticsRow[] }) {
                   <span className="font-display text-2xl font-bold">
                     {summary.grossTotal ? Math.round((summary.netTotal / summary.grossTotal) * 100) : 0}%
                   </span>
-                  <span className="text-[0.62rem] font-semibold uppercase tracking-wider text-muted-foreground">net / brut</span>
+                  <span className="text-xs font-semibold text-muted-foreground">net / brut</span>
                 </DonutChart>
                 <div className="w-full min-w-0 flex-1">
                   <ChartLegend
@@ -97,12 +96,12 @@ export function PayrollAnalytics({ rows }: { rows: PayrollAnalyticsRow[] }) {
             />
           </Panel>
           <Panel icon={Table2} title="Détail des lignes" description={<span className="inline-flex items-center gap-1.5"><CalendarRange className="size-3.5" aria-hidden="true" />{rows.length} ligne(s), de la plus récente à la plus ancienne.</span>}>
-            <Table aria-label="Lignes analytics paie" containerClassName="max-h-[36rem]">
+            <Table aria-label="Lignes de l'analyse de paie" containerClassName="max-h-[36rem]">
               <TableHeader>
                 <TableRow>
                   <TableHead>Agence</TableHead>
-                  <TableHead>Salarie</TableHead>
-                  <TableHead>Periode</TableHead>
+                  <TableHead>Salarié</TableHead>
+                  <TableHead>Période</TableHead>
                   <TableHead className="text-right">Brut</TableHead>
                   <TableHead className="text-right">Retenues</TableHead>
                   <TableHead className="text-right">Net</TableHead>
@@ -116,8 +115,8 @@ export function PayrollAnalytics({ rows }: { rows: PayrollAnalyticsRow[] }) {
                       <span className="font-medium">{row.employeeName}</span>
                       <span className="block break-all text-xs text-muted-foreground">{row.employeeId}</span>
                     </TableCell>
-                    <TableCell>
-                      {row.periodStart} - {row.periodEnd}
+                    <TableCell className="whitespace-nowrap first-letter:uppercase">
+                      {formatPeriod(row.periodStart, row.periodEnd)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{formatMga(row.grossAmount)}</TableCell>
                     <TableCell className="text-right tabular-nums text-danger">{formatMga(row.deductionsTotal)}</TableCell>

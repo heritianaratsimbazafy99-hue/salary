@@ -36,7 +36,7 @@ test("XLSX employee imports block the whole selection, exclude conflicts and rep
 
     await fixture.managerLogin(page);
     await page.goto(appUrl("/manager/employees/imports"));
-    await page.getByLabel("Fichier salariés XLSX").setInputFiles(filePath);
+    await page.getByLabel("Fichier Excel des salariés (.xlsx)").setInputFiles(filePath);
     await expect.poll(() => page.evaluate(() =>
       document.documentElement.scrollWidth - document.documentElement.clientWidth,
     ), { message: "The upload form must fit the viewport after selecting a workbook" }).toBeLessThanOrEqual(1);

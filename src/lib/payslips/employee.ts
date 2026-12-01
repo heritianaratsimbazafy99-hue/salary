@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { formatPeriod } from "@/components/ui/format";
 import {
   AUTH_REQUIRED_ERROR_MESSAGE,
   FORBIDDEN_ERROR_MESSAGE,
@@ -146,7 +147,7 @@ function mapEmployeePayslip(row: EmployeePayslipDbRow, profileId: string): Emplo
     netAmount: requiredNumber(snapshot.netAmount),
     payItems: mapPayItems(currentVersion.pay_items),
     periodEnd: requiredString(row.period_end),
-    periodLabel: `${requiredString(row.period_start)} - ${requiredString(row.period_end)}`,
+    periodLabel: formatPeriod(requiredString(row.period_start), requiredString(row.period_end)),
     periodStart: requiredString(row.period_start),
     publishedAt: requiredString(row.published_at),
   };

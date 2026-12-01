@@ -15,7 +15,7 @@ import { listPendingDepartureApprovals } from "@/lib/payroll/departure-approvals
 import { departureReviewPath } from "@/lib/payroll/manager-review";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Validations de paie · MadajobPay" };
+export const metadata: Metadata = { title: "Validations de paie" };
 
 export default async function PayrollValidationsPage() {
   let actor: Awaited<ReturnType<typeof getCurrentActor>>;

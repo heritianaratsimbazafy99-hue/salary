@@ -85,9 +85,9 @@ describe("EmployeePayslipsPage", () => {
     expect(client.from).toHaveBeenCalledWith("payslips");
     expect(client.payslipsQuery.eq).toHaveBeenCalledWith("employee.profile_id", PROFILE_ID);
     expect(screen.getByRole("heading", { name: "Rina Salary" })).toBeTruthy();
-    expect(screen.getAllByText("2026-06-01 - 2026-06-30")).toHaveLength(2);
+    expect(screen.getAllByText("juin 2026").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Prime transport")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Télécharger CSV/ }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: /Exporter l.historique \(tableur\)/ }).getAttribute("href")).toBe(
       "/api/employee/payslips/export",
     );
     expect(screen.getByRole("heading", { name: "Historique publié" })).toBeTruthy();
@@ -120,7 +120,7 @@ describe("EmployeePayslipsPage", () => {
     render(await Page({ searchParams: Promise.resolve({ payslip: "earlier" }) }));
     expect(screen.getByText("May allowance")).toBeTruthy();
     expect(screen.queryByText("June allowance")).toBeNull();
-    expect(screen.getByRole("link", { name: /2026-05-01/ }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: /1 mai → 28 mai 2026/ }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: "Télécharger PDF" }).getAttribute("href")).toBe("/api/employee/payslips/earlier/pdf");
     expect(client.payslipsQuery.not).toHaveBeenCalledWith("current_version_id", "is", null);
     expect(client.payslipsQuery.or).toHaveBeenCalledWith(expect.stringMatching(/^expires_at\.is\.null,expires_at\.gt\.\d{4}-/));
