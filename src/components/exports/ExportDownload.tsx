@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { FileSpreadsheet, FileText, Loader2, Sheet } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { NETWORK_ERROR_MESSAGE, readApiResponse } from "@/lib/http/read-api-response";
 import type { ExportType } from "@/lib/payroll/export";
 
 const FORMAT_ICON = { csv: Sheet, xlsx: FileSpreadsheet, pdf: FileText } as const;
@@ -28,10 +29,11 @@ export function ExportDownload({ agencyId, importId, exportType = "IMPORT_REPORT
     setError("");
     setSuccess("");
     try {
-      const response = await fetch("/api/exports", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agencyId, importId, exportType, periodStart, periodEnd, format }) });
+      const response = await fetch("/api/exports", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agencyId, importId, exportType, periodStart, periodEnd, format }) }).catch(() => null);
+      if (!response) throw new Error(NETWORK_ERROR_MESSAGE);
       if (!response.ok) {
-        const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error?.message ?? "Impossible de télécharger l’export.");
+        const failure = await readApiResponse(response);
+        throw new Error(failure.ok ? "Impossible de télécharger l’export." : failure.message);
       }
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);

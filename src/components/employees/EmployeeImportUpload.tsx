@@ -2,16 +2,15 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { buttonClasses } from "@/components/ui/Button";
+import { fetchApi } from "@/lib/http/read-api-response";
 export function EmployeeImportUpload() {
   const router = useRouter(); const [pending, setPending] = useState(false); const [error, setError] = useState("");
   return <form className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4" onSubmit={async (event) => {
     event.preventDefault(); if (pending) return; setPending(true); setError("");
-    try {
-      const response = await fetch("/api/manager/employee-imports", { method: "POST", body: new FormData(event.currentTarget) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Import indisponible.");
-      router.push(`/manager/employees/imports/${result.id}`);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Connexion interrompue. Réessayez."); setPending(false); }
+    const result = await fetchApi<{ id?: unknown }>("/api/manager/employee-imports", { method: "POST", body: new FormData(event.currentTarget) });
+    if (result.ok && typeof result.data?.id === "string") { router.push(`/manager/employees/imports/${result.data.id}`); return; }
+    setError(result.ok ? "Le rapport a été créé mais n’a pas pu s’ouvrir. Rechargez la page." : result.message);
+    setPending(false);
   }}>
     <label htmlFor="employee-import-file" className="font-medium">Fichier salariés XLSX</label>
     <input id="employee-import-file" name="file" type="file" accept=".xlsx" required disabled={pending} className="w-full min-w-0 max-w-full rounded-lg border border-border p-3" />

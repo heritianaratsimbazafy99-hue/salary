@@ -8,7 +8,7 @@ import {
 } from "@/lib/admin/permissions";
 import { recordAuditEvent } from "@/lib/audit/server";
 import { apiError } from "@/lib/errors";
-import { persistPayrollImport } from "@/lib/payroll/import-service";
+import { PayrollImportPersistenceError, persistPayrollImport } from "@/lib/payroll/import-service";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
@@ -68,19 +68,19 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const response = authErrorResponse(error);
     if (response) return response;
-    return NextResponse.json(apiError("INTERNAL_ERROR", "Unable to authenticate request"), {
+    return NextResponse.json(apiError("INTERNAL_ERROR", "Vérification de votre session impossible. Rechargez la page puis réessayez."), {
       status: 500,
     });
   }
 
   if (parseAllowedContentLength(request.headers.get("content-length")) == null) {
-    return NextResponse.json(apiError("VALIDATION_ERROR", "Invalid upload size"), {
+    return NextResponse.json(apiError("VALIDATION_ERROR", "Le fichier dépasse la limite de 4 Mo ou sa taille est illisible. Choisissez un fichier plus léger."), {
       status: 422,
     });
   }
 
   if (!isMultipartFormData(request.headers.get("content-type"))) {
-    return NextResponse.json(apiError("VALIDATION_ERROR", "Invalid upload content type"), {
+    return NextResponse.json(apiError("VALIDATION_ERROR", "Envoi invalide. Rechargez la page puis sélectionnez à nouveau le fichier."), {
       status: 422,
     });
   }
@@ -92,35 +92,35 @@ export async function POST(request: NextRequest) {
   const periodEnd = getTrimmedString(formData, "periodEnd");
 
   if (!(file instanceof File)) {
-    return NextResponse.json(apiError("VALIDATION_ERROR", "Excel file is required"), {
+    return NextResponse.json(apiError("VALIDATION_ERROR", "Choisissez un fichier Excel .xlsx ou .xls."), {
       status: 422,
     });
   }
 
   if (file.size > MAX_UPLOAD_BYTES) {
-    return NextResponse.json(apiError("VALIDATION_ERROR", "Le fichier dépasse la limite de 4 Mo"), {
+    return NextResponse.json(apiError("VALIDATION_ERROR", "Le fichier dépasse la limite de 4 Mo. Choisissez un fichier plus léger."), {
       status: 422,
     });
   }
 
   if (!isExcelWorkbookFile(file)) {
-    return NextResponse.json(apiError("VALIDATION_ERROR", "Un fichier Excel .xlsx ou .xls est requis"), {
+    return NextResponse.json(apiError("VALIDATION_ERROR", "Un fichier Excel .xlsx ou .xls est requis."), {
       status: 422,
     });
   }
 
   if (!agencyId || !periodStart || !periodEnd) {
-    return NextResponse.json(apiError("VALIDATION_ERROR", "Agency and period are required"), {
+    return NextResponse.json(apiError("VALIDATION_ERROR", "Indiquez l’agence ainsi que les dates de début et de fin de période."), {
       status: 422,
     });
   }
 
   if (!isUuid(agencyId)) {
-    return NextResponse.json(apiError("VALIDATION_ERROR", "Invalid agency id"), { status: 422 });
+    return NextResponse.json(apiError("VALIDATION_ERROR", "Agence invalide. Rechargez la page."), { status: 422 });
   }
 
   if (!isValidDateRange(periodStart, periodEnd)) {
-    return NextResponse.json(apiError("VALIDATION_ERROR", "Invalid payroll period"), {
+    return NextResponse.json(apiError("VALIDATION_ERROR", "Période invalide : la date de fin doit être postérieure ou égale à la date de début."), {
       status: 422,
     });
   }
@@ -134,7 +134,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const response = authErrorResponse(error);
     if (response) return response;
-    return NextResponse.json(apiError("FORBIDDEN", "Forbidden"), { status: 403 });
+    return NextResponse.json(apiError("FORBIDDEN", "Accès refusé : l’import de paie est réservé au responsable de l’agence concernée."), { status: 403 });
   }
 
   try {
@@ -190,8 +190,17 @@ export async function POST(request: NextRequest) {
         validRowCount: summary.validRowCount,
       },
     });
-  } catch {
-    return NextResponse.json(apiError("INTERNAL_ERROR", "Unable to process payroll import"), {
+  } catch (error) {
+    if (error instanceof PayrollImportPersistenceError) {
+      return NextResponse.json(
+        apiError("INTERNAL_ERROR", "Les lignes de paie n’ont pas pu être enregistrées. L’import a été marqué en échec : importez à nouveau le fichier.", {
+          importId: error.importId,
+          reason: "IMPORT_PERSISTENCE_FAILED",
+        }),
+        { status: 500 },
+      );
+    }
+    return NextResponse.json(apiError("INTERNAL_ERROR", "Le fichier n’a pas pu être traité. Vérifiez la liste des imports avant de réessayer."), {
       status: 500,
     });
   }
@@ -201,11 +210,11 @@ function authErrorResponse(error: unknown) {
   if (!(error instanceof Error)) return null;
 
   if (error.message === AUTH_REQUIRED_ERROR_MESSAGE) {
-    return NextResponse.json(apiError("UNAUTHORIZED", "Authentication required"), { status: 401 });
+    return NextResponse.json(apiError("UNAUTHORIZED", "Votre session a expiré. Reconnectez-vous puis réessayez."), { status: 401 });
   }
 
   if (error.message === FORBIDDEN_ERROR_MESSAGE) {
-    return NextResponse.json(apiError("FORBIDDEN", "Forbidden"), { status: 403 });
+    return NextResponse.json(apiError("FORBIDDEN", "Accès refusé : l’import de paie est réservé au responsable de l’agence concernée."), { status: 403 });
   }
 
   return null;

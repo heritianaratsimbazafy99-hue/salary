@@ -26,7 +26,7 @@ const MappingRequestSchema = z.object({
         targetCategory: z.enum(PAY_ITEM_CATEGORIES),
       }),
     )
-    .min(1)
+    // Empty when every column is already mapped for the agency: the import is then only finalised.
     .max(100),
 });
 
@@ -40,18 +40,18 @@ export async function POST(request: NextRequest, context: { params: Promise<{ im
   } catch (error) {
     const response = authErrorResponse(error);
     if (response) return response;
-    return NextResponse.json(apiError("INTERNAL_ERROR", "Unable to authenticate request"), {
+    return NextResponse.json(apiError("INTERNAL_ERROR", "Vérification de votre session impossible. Rechargez la page puis réessayez."), {
       status: 500,
     });
   }
 
   if (!UUID_PATTERN.test(normalizedImportId)) {
-    return NextResponse.json(apiError("VALIDATION_ERROR", "Import id is required"), { status: 422 });
+    return NextResponse.json(apiError("VALIDATION_ERROR", "Import invalide. Revenez à la liste des imports."), { status: 422 });
   }
 
   const payload = await parseMappingPayload(request);
   if (!payload.success) {
-    return NextResponse.json(apiError("VALIDATION_ERROR", "Invalid mapping payload"), {
+    return NextResponse.json(apiError("VALIDATION_ERROR", "Associations invalides : chaque colonne doit avoir un libellé (160 caractères maximum) et une catégorie."), {
       status: 422,
     });
   }
@@ -86,12 +86,13 @@ export async function POST(request: NextRequest, context: { params: Promise<{ im
     if (response) return response;
 
     if (error instanceof ResolveMappingNotFoundError) {
-      return NextResponse.json(apiError("NOT_FOUND", "Import not found"), { status: 404 });
+      return NextResponse.json(apiError("NOT_FOUND", "Import introuvable ou expiré. Revenez à la liste des imports."), { status: 404 });
     }
 
     if (error instanceof ResolveMappingConflictError) {
       return NextResponse.json(
-        apiError("CONFLICT", "Import cannot be mapped from current status", {
+        apiError("CONFLICT", "Cet import n’attend plus d’association de colonnes. Rechargez la page.", {
+          reason: "IMPORT_NOT_MAPPABLE",
           status: error.status,
         }),
         { status: 409 },
@@ -99,12 +100,12 @@ export async function POST(request: NextRequest, context: { params: Promise<{ im
     }
 
     if (error instanceof ResolveMappingValidationError) {
-      return NextResponse.json(apiError("VALIDATION_ERROR", "Invalid mapping payload"), {
+      return NextResponse.json(apiError("VALIDATION_ERROR", error.message), {
         status: 422,
       });
     }
 
-    return NextResponse.json(apiError("INTERNAL_ERROR", "Unable to resolve mappings"), {
+    return NextResponse.json(apiError("INTERNAL_ERROR", "Les associations n’ont pas pu être enregistrées. Rechargez la page pour vérifier l’état de l’import avant de réessayer."), {
       status: 500,
     });
   }
@@ -122,11 +123,11 @@ function authErrorResponse(error: unknown) {
   if (!(error instanceof Error)) return null;
 
   if (error.message === AUTH_REQUIRED_ERROR_MESSAGE) {
-    return NextResponse.json(apiError("UNAUTHORIZED", "Authentication required"), { status: 401 });
+    return NextResponse.json(apiError("UNAUTHORIZED", "Votre session a expiré. Reconnectez-vous puis réessayez."), { status: 401 });
   }
 
   if (error.message === FORBIDDEN_ERROR_MESSAGE) {
-    return NextResponse.json(apiError("FORBIDDEN", "Forbidden"), { status: 403 });
+    return NextResponse.json(apiError("FORBIDDEN", "Accès refusé : l’association des colonnes est réservée au responsable de l’agence."), { status: 403 });
   }
 
   return null;

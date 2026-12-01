@@ -105,7 +105,7 @@ describe("EmployeePayslipsPage", () => {
 
     render(await EmployeePayslipsPage({}));
 
-    expect(screen.getByRole("heading", { name: "Acces refuse" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Accès refusé" })).toBeTruthy();
     expect(client.from).not.toHaveBeenCalledWith("payslips");
   });
 
@@ -145,7 +145,7 @@ describe("EmployeePayslipsPage", () => {
     }));
     const { default: Page } = await import("@/app/employee/payslips/page");
     render(await Page({}));
-    expect(screen.getByRole("heading", { name: "Acces refuse" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Accès refusé" })).toBeTruthy();
     expect(screen.queryByText("Foreign allowance")).toBeNull();
   });
 });

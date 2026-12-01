@@ -86,14 +86,14 @@ export async function POST(request: NextRequest) {
   const { data: userResult, error: authError } = await supabase.auth.getUser();
 
   if (authError || !userResult.user) {
-    return NextResponse.json(apiError("UNAUTHORIZED", "Authentication required"), { status: 401 });
+    return NextResponse.json(apiError("UNAUTHORIZED", "Votre session a expiré. Reconnectez-vous puis réessayez."), { status: 401 });
   }
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json(apiError("VALIDATION_ERROR", "Invalid JSON body"), { status: 422 });
+    return NextResponse.json(apiError("VALIDATION_ERROR", "Demande d’export invalide. Rechargez la page puis réessayez."), { status: 422 });
   }
 
   const parsed = inputSchema.safeParse(body);
@@ -105,7 +105,7 @@ export async function POST(request: NextRequest) {
 
   const actor = await loadExportActor(supabase, userResult.user.id);
   if (!actor) {
-    return NextResponse.json(apiError("FORBIDDEN", "Forbidden"), { status: 403 });
+    return NextResponse.json(apiError("FORBIDDEN", "Accès refusé : vous ne pouvez pas exporter ces données."), { status: 403 });
   }
 
   if (
@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
       role: actor.role,
     })
   ) {
-    return NextResponse.json(apiError("FORBIDDEN", "Forbidden"), { status: 403 });
+    return NextResponse.json(apiError("FORBIDDEN", "Accès refusé : vous ne pouvez pas exporter ces données."), { status: 403 });
   }
 
   let exportJob;

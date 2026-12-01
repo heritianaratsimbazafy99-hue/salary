@@ -23,13 +23,13 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json(apiError("VALIDATION_ERROR", "Invalid JSON body"), { status: 422 });
+    return NextResponse.json(apiError("VALIDATION_ERROR", "Lien d’invitation invalide. Ouvrez de nouveau le lien reçu par email."), { status: 422 });
   }
 
   const parsed = AcceptInvitationSchema.safeParse(body);
 
   if (!parsed.success) {
-    return NextResponse.json(apiError("VALIDATION_ERROR", "Invalid invitation token"), {
+    return NextResponse.json(apiError("VALIDATION_ERROR", "Lien d’invitation invalide. Ouvrez de nouveau le lien reçu par email."), {
       status: 422,
     });
   }
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
   const authUserId = userResult.user?.id;
 
   if (authError || !authUserId) {
-    return NextResponse.json(apiError("UNAUTHORIZED", "Authentication required"), { status: 401 });
+    return NextResponse.json(apiError("UNAUTHORIZED", "Votre session a expiré. Reconnectez-vous puis réessayez."), { status: 401 });
   }
 
   const admin = createAdminClient();
@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
     const response = acceptRpcErrorResponse(error);
     if (response) return response;
 
-    return NextResponse.json(apiError("INTERNAL_ERROR", "Unable to accept invitation"), {
+    return NextResponse.json(apiError("INTERNAL_ERROR", "L’invitation n’a pas pu être acceptée. Réessayez dans un instant."), {
       status: 500,
     });
   }
@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
   const accepted = parseAcceptInvitationRecord(data);
 
   if (!accepted) {
-    return NextResponse.json(apiError("INTERNAL_ERROR", "Unable to accept invitation"), {
+    return NextResponse.json(apiError("INTERNAL_ERROR", "L’invitation n’a pas pu être acceptée. Réessayez dans un instant."), {
       status: 500,
     });
   }
@@ -81,11 +81,11 @@ function acceptRpcErrorResponse(error: unknown) {
   }
 
   if (error.message === "forbidden") {
-    return NextResponse.json(apiError("FORBIDDEN", "Forbidden"), { status: 403 });
+    return NextResponse.json(apiError("FORBIDDEN", "Cette invitation ne correspond pas à votre compte."), { status: 403 });
   }
 
   if (error.message === "not_found") {
-    return NextResponse.json(apiError("NOT_FOUND", "Invitation not found"), { status: 404 });
+    return NextResponse.json(apiError("NOT_FOUND", "Invitation introuvable ou expirée. Demandez un nouveau lien à votre responsable."), { status: 404 });
   }
 
   return null;

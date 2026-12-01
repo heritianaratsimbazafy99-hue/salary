@@ -1,10 +1,11 @@
 "use client";
 import { useState } from "react";
-import { Calculator, Loader2, PencilLine, X } from "lucide-react";
+import { Calculator, Loader2, PencilLine, RefreshCw, X } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
 import { formatMga } from "@/components/ui/format";
 import { fieldClass } from "@/components/ui/Input";
+import { fetchApi } from "@/lib/http/read-api-response";
 
 export type CorrectionRow = { id: string; employeeName: string; grossAmount: number; deductionsTotal: number; netAmount: number; notes?: string; updatedAt?: string };
 
@@ -12,16 +13,20 @@ export function ManualCorrectionForm({ row, importId }: { row: CorrectionRow; im
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Once the server reports that the row or import changed, the revision held by
+  // this form is outdated: resubmitting it would only fail again.
+  const [stale, setStale] = useState(false);
   const [figures, setFigures] = useState({ gross: row.grossAmount, deductions: row.deductionsTotal, net: row.netAmount });
   async function save(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setError("");
+    event.preventDefault();
+    if (stale) return;
+    setBusy(true); setError("");
     const data = new FormData(event.currentTarget);
-    try {
-      const response = await fetch(`/api/imports/${importId}/rows/${row.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expectedUpdatedAt: row.updatedAt, reason: data.get("reason"), changes: { grossAmount: Number(data.get("grossAmount")), deductionsTotal: Number(data.get("deductionsTotal")), netAmount: Number(data.get("netAmount")), notes: data.get("notes") } }) });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error?.message ?? "Correction impossible.");
-      window.location.reload();
-    } catch (error) { setError(error instanceof Error ? error.message : "Erreur réseau."); setBusy(false); }
+    const result = await fetchApi(`/api/imports/${importId}/rows/${row.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expectedUpdatedAt: row.updatedAt, reason: data.get("reason"), changes: { grossAmount: Number(data.get("grossAmount")), deductionsTotal: Number(data.get("deductionsTotal")), netAmount: Number(data.get("netAmount")), notes: data.get("notes") } }) });
+    if (result.ok) { window.location.reload(); return; }
+    if (result.status === 404 || result.status === 409 || result.status === 410) setStale(true);
+    setError(result.message);
+    setBusy(false);
   }
   const expectedNet = figures.gross - figures.deductions;
   const consistent = Math.abs(expectedNet - figures.net) < 0.005;
@@ -67,11 +72,12 @@ export function ManualCorrectionForm({ row, importId }: { row: CorrectionRow; im
           </p>
           <label className="grid gap-1.5 text-sm font-medium">Notes<textarea className={`${fieldClass} h-auto min-h-20 py-2`} name="notes" maxLength={1000} defaultValue={row.notes ?? ""} /></label>
           <label className="grid gap-1.5 text-sm font-medium">Motif<textarea className={`${fieldClass} h-auto min-h-20 py-2`} name="reason" required minLength={5} maxLength={500} placeholder="Ex. : erreur de saisie validée par la RH" /></label>
-          <Button disabled={busy} type="submit">
+          <Button disabled={busy || stale} type="submit">
             {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
             Enregistrer la correction
           </Button>
           {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+          {stale ? <Button onClick={() => window.location.reload()} size="sm" type="button" variant="secondary"><RefreshCw className="size-4" aria-hidden="true" />Recharger la page</Button> : null}
         </form>
       ) : null}
     </div>

@@ -60,8 +60,8 @@ describe("AnalyticsPage", () => {
 
     render(await AnalyticsPage());
 
-    expect(screen.getByRole("heading", { name: "Acces refuse" })).toBeTruthy();
-    expect(screen.getByText("Votre role ne permet pas d'ouvrir cette page.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Accès refusé" })).toBeTruthy();
+    expect(screen.getByText("Votre rôle ne permet pas d’ouvrir cette page.")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Analytics paie" })).toBeNull();
     expect(screen.queryByText("Acces reserve RH centrale et super admin")).toBeNull();
     expect(screen.queryByText("Brut total")).toBeNull();

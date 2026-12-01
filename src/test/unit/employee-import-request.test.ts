@@ -13,7 +13,7 @@ describe("employee import request limits and safe errors", () => {
   });
   it("shows French workbook corrections but hides infrastructure details", async () => {
     const invalid = employeeImportError(new EmployeeImportInputError("Matricule texte obligatoire."));
-    expect(invalid.status).toBe(422); expect((await invalid.json()).error).toBe("Matricule texte obligatoire.");
+    expect(invalid.status).toBe(422); expect((await invalid.json()).error).toEqual({ message: "Matricule texte obligatoire." });
     const failure = employeeImportError(new Error("internal connection credentials"));
     expect(failure.status).toBe(500); expect(JSON.stringify(await failure.json())).not.toContain("credentials");
     expect(employeeImportError({ code: "PT409" }).status).toBe(409);

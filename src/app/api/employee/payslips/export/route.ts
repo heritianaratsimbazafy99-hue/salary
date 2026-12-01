@@ -25,14 +25,14 @@ export async function GET() {
     });
   } catch (error) {
     if (hasErrorMessage(error, AUTH_REQUIRED_ERROR_MESSAGE)) {
-      return NextResponse.json(apiError("UNAUTHORIZED", "Authentication required"), { status: 401 });
+      return NextResponse.json(apiError("UNAUTHORIZED", "Votre session a expiré. Reconnectez-vous puis réessayez."), { status: 401 });
     }
 
     if (hasErrorMessage(error, FORBIDDEN_ERROR_MESSAGE)) {
-      return NextResponse.json(apiError("FORBIDDEN", "Forbidden"), { status: 403 });
+      return NextResponse.json(apiError("FORBIDDEN", "Accès refusé : l’export est réservé à vos propres fiches."), { status: 403 });
     }
 
-    return NextResponse.json(apiError("INTERNAL_ERROR", "Unable to export payslips"), { status: 500 });
+    return NextResponse.json(apiError("INTERNAL_ERROR", "L’export de vos fiches a échoué. Réessayez dans un instant."), { status: 500 });
   }
 }
 

@@ -6,6 +6,7 @@ import { Loader2, UploadCloud } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input, fieldClass, labelClass } from "@/components/ui/Input";
 import { HR_DOCUMENT_MAX_BYTES, HR_DOCUMENT_MIME_TYPES } from "@/lib/hr/file-signature";
+import { fetchApi } from "@/lib/http/read-api-response";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 
 const CATEGORY_OPTIONS = [
@@ -13,11 +14,6 @@ const CATEGORY_OPTIONS = [
   { value: "ADMINISTRATIVE", label: "Pièce administrative" },
   { value: "HISTORICAL_PAYSLIP", label: "Bulletin antérieur à la plateforme" },
 ] as const;
-
-async function readError(response: Response, fallback: string) {
-  const payload = (await response.json().catch(() => null)) as { error?: { message?: unknown } } | null;
-  return typeof payload?.error?.message === "string" ? payload.error.message : fallback;
-}
 
 /**
  * Three steps, so that no file crosses a size-limited serverless function:
@@ -43,7 +39,7 @@ export function DocumentUploadForm({ employeeId }: { employeeId: string }) {
     setPending(true);
     setMessage(null);
     try {
-      const begin = await fetch("/api/hr/documents", {
+      const begin = await fetchApi<{ documentId: string; path: string; token: string }>("/api/hr/documents", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -51,12 +47,12 @@ export function DocumentUploadForm({ employeeId }: { employeeId: string }) {
           period: category === "HISTORICAL_PAYSLIP" ? String(form.get("period") ?? "") : null, mimeType: file.type, sizeBytes: file.size,
         }),
       });
-      if (!begin.ok) return setMessage({ tone: "error", text: await readError(begin, "Dépôt impossible.") });
-      const { data } = (await begin.json()) as { data: { documentId: string; path: string; token: string } };
+      if (!begin.ok) return setMessage({ tone: "error", text: begin.message });
+      const data = begin.data;
       const { error } = await createBrowserSupabaseClient().storage.from("hr-documents").uploadToSignedUrl(data.path, data.token, file, { contentType: file.type });
       if (error) return setMessage({ tone: "error", text: "L’envoi du fichier a échoué. Vérifiez votre connexion puis recommencez." });
-      const complete = await fetch(`/api/hr/documents/${data.documentId}/complete`, { method: "POST" });
-      if (!complete.ok) return setMessage({ tone: "error", text: await readError(complete, "Le document n’a pas pu être vérifié.") });
+      const complete = await fetchApi(`/api/hr/documents/${data.documentId}/complete`, { method: "POST" });
+      if (!complete.ok) return setMessage({ tone: "error", text: complete.message });
       formRef.current?.reset();
       setCategory("CONTRACT");
       setMessage({ tone: "success", text: "Document déposé. Il est visible du salarié dans son dossier." });

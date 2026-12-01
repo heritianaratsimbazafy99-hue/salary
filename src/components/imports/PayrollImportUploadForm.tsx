@@ -5,6 +5,7 @@ import { CalendarRange, CheckCircle2, FileSpreadsheet, Loader2, UploadCloud, X }
 
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { fetchApi } from "@/lib/http/read-api-response";
 
 const MAX_BYTES = 4 * 1024 * 1024;
 
@@ -32,31 +33,25 @@ export function PayrollImportUploadForm({ agencyId }: { agencyId: string }) {
       if (file instanceof File && file.size > MAX_BYTES) {
         setHasError(true); setMessage("Le fichier dépasse la limite de 4 Mo."); return;
       }
-      const response = await fetch("/api/imports", {
+      const result = await fetchApi<{ importId?: unknown }>("/api/imports", {
         body: formData,
         method: "POST",
       });
-      const payload = (await response.json().catch(() => null)) as
-        | { data?: { importId?: unknown }; error?: { message?: unknown } }
-        | null;
 
-      if (!response.ok) {
+      if (!result.ok) {
         setHasError(true);
-        setMessage(typeof payload?.error?.message === "string" ? payload.error.message : "Import impossible.");
+        setMessage(result.message);
         return;
       }
 
-      const importId = payload?.data?.importId;
+      const importId = result.data?.importId;
       if (typeof importId === "string") {
         shouldReactivate = false;
         window.location.assign(`/manager/imports/${importId}`);
         return;
       }
 
-      setMessage("Import cree, rechargez la page pour le consulter.");
-    } catch {
-      setHasError(true);
-      setMessage("Erreur reseau. Verifiez votre connexion puis reessayez.");
+      setMessage("Import créé. Rechargez la page pour le consulter.");
     } finally {
       if (shouldReactivate) {
         setIsUploading(false);

@@ -37,7 +37,7 @@ test("employee opens an HR request, HR resolves it; colleagues and managers neve
     await signInAsE2EUser(page, { email: manager.email, password: fixture.password, targetPath: "/team", expectedPath: /\/team$/ });
     for (const path of ["/employee/requests", "/hr/requests"]) {
       await page.goto(appUrl(path));
-      await expect(page.getByRole("heading", { name: "Acces refuse" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Accès refusé" })).toBeVisible();
     }
   } finally {
     await fixture.cleanup();
