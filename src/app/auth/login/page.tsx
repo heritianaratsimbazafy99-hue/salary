@@ -260,6 +260,10 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           <h1 className="mt-5 font-display text-2xl font-bold tracking-tight sm:text-3xl">
             Connexion à MadajobPay
           </h1>
+          <nav aria-label="Mode de connexion" className="mt-5 grid gap-3 text-sm">
+            <Link href="/auth/employee/login" className="rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 font-semibold text-primary">Identifiant salarié et mot de passe</Link>
+            <a href="#email" className="rounded-xl border border-border px-4 py-3 font-semibold">Recevoir un lien par email</a>
+          </nav>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">
             Saisissez votre adresse professionnelle. Nous vous envoyons un lien de connexion
             sécurisé.

@@ -39,7 +39,7 @@ export type PayItemCategory = (typeof PAY_ITEM_CATEGORIES)[number];
 
 export const PayrollRowSchema = z.object({
   employeeId: EmployeeIdSchema,
-  email: z.email(),
+  email: z.email().nullable(),
   periodStart: z.iso.date(),
   periodEnd: z.iso.date(),
   employeeName: z.string().min(1),

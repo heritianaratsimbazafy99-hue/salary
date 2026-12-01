@@ -20,9 +20,13 @@ Pour les formats natifs sans email, le matricule est recherché exclusivement da
 
 Un matricule inconnu sans email est refusé. Créer ou compléter le dossier RH dans la bonne agence, ou ajouter une colonne `email` à la feuille principale pour le circuit existant de création/invitation. Un matricule absent doit être complété dans le fichier. Les doublons, salariés désactivés et contradictions matricule/email sont signalés.
 
+Dans le parcours accompagné, un dossier connu par agence/matricule peut conserver un email vide avec `requested_access_mode=ASSISTED_PASSWORD` et `notification_mode=MANUAL`. Cela vaut aussi pour le format standard. L'absence d'email dans le fichier n'efface pas un email métier déjà renseigné. Un email fourni mais contradictoire reste une erreur. L'import du personnel v2 (feuille `salaries`, distincte du classeur de paie) ajoute `requested_access_mode` et `notification_mode` aux trois colonnes historiques ; le modèle v1 reste accepté.
+
 Sélectionner la période lors de l’import : elle est appliquée aux lignes natives. Une feuille Huawei nommée par un mois anglais (avec année facultative) doit correspondre au mois sélectionné. En l’absence d’année dans la feuille, l’année sélectionnée fait foi ; le nom du fichier ne fixe pas la période.
 
 Après import, vérifier le rapport, les lignes valides et la liste des destinataires, puis confirmer la publication. C’est la publication qui rend les fiches visibles dans les espaces salariés et déclenche les notifications du circuit existant. L’upload seul ne publie rien. Les lignes invalides ne sont pas distribuées.
+
+Le rapport distingue les fiches publiées, les emails acceptés/échoués et les salariés à informer manuellement. Le mode manuel ne provisionne pas d'accès Auth et n'envoie aucun message. L'accès doit être préparé séparément selon le [guide d'accès accompagné](assisted-employee-access.md). Le bouton de copie produit une annonce générique à transmettre par l'opérateur ; aucune réception WhatsApp n'est attestée. Les notifications historiques sans rattachement à l'import ne sont pas attribuables dans les nouveaux compteurs email par import.
 
 ## Rubriques et retenues
 
@@ -33,7 +37,7 @@ Après import, vérifier le rapport, les lignes valides et la liste des destinat
 
 ## Maintenance
 
-Lecteur : `src/lib/payroll/workbook-reader.ts`. Persistance, identités et erreurs : `src/lib/payroll/import-service.ts`. Aucune migration nécessaire.
+Lecteur : `src/lib/payroll/workbook-reader.ts`. Persistance, identités et erreurs : `src/lib/payroll/import-service.ts`. Les lecteurs natifs ne nécessitent pas eux-mêmes de migration ; le parcours accompagné exige les migrations de compatibilité et de registre du 11 novembre 2026 avant son ouverture.
 
 ExcelJS reste utilisé pour les exports et modèles. La lecture XLS/XLSX utilise SheetJS 0.20.3 épinglé depuis la distribution officielle, avec intégrité dans le lockfile. Ne pas remplacer cette dépendance par l’ancienne version du registre npm. Documentation : https://docs.sheetjs.com/docs/getting-started/installation/nodejs/.
 

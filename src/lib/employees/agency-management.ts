@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hrRpcErrorMessage } from "@/lib/hr/errors";
 import { AgencyCreateSchema, AgencyDecisionSchema, AgencyDepartureSchema, AgencyRequestSchema, AgencyUpdateSchema, AgencyUuid } from "./agency-schemas";
-export type AgencyEmployee = { id: string; agency_id: string; matricule: string; email: string; full_name: string; is_active: boolean; has_access: boolean; revision: number; state: "CURRENT" | "DEPARTED" | "TO_REVIEW"; lifecycle_revision: number; operational_revision: number; started_on: string | null; departed_on: string | null; departure_reason: string | null; has_hr_record: boolean; job_title: string | null; department_id: string | null; department_name: string | null; site_id: string | null; site_name: string | null; team_id: string | null; team_name: string | null; manager_profile_id: string | null; manager_name: string | null; contract_type: string | null; contract_start: string | null; contract_end: string | null; total_count: number };
+export type AgencyEmployee = { id: string; agency_id: string; matricule: string; email: string | null; requested_access_mode?: "EMAIL_LINK" | "ASSISTED_PASSWORD"; notification_mode?: "EMAIL" | "MANUAL"; full_name: string; is_active: boolean; has_access: boolean; revision: number; state: "CURRENT" | "DEPARTED" | "TO_REVIEW"; lifecycle_revision: number; operational_revision: number; started_on: string | null; departed_on: string | null; departure_reason: string | null; has_hr_record: boolean; job_title: string | null; department_id: string | null; department_name: string | null; site_id: string | null; site_name: string | null; team_id: string | null; team_name: string | null; manager_profile_id: string | null; manager_name: string | null; contract_type: string | null; contract_start: string | null; contract_end: string | null; total_count: number };
 export type AgencyOptions = { departments: { id: string; name: string }[]; sites: { id: string; name: string }[]; teams: { id: string; name: string; site_id: string }[]; managers: { id: string; full_name: string }[] };
 export type AgencyChangeRequest = { id: string; employee_id: string; agency_id: string; kind: "RETURN" | "EMAIL" | "MATRICULE" | "MANAGER"; requested_value: string; reason: string; status: string; revision: number; created_at: string; employee_name: string; matricule: string; agency_name: string; created_by_name: string; current_value: string | null; requested_display_value: string | null; departed_on: string | null; contract_type: string | null; contract_start: string | null; contract_end: string | null; decision_reason: string | null };
 export type AgencyEvent = { id: string; action: string; actor_profile_id: string; actor_name: string | null; actor_role: string; created_at: string; result: string };
@@ -45,7 +45,7 @@ export async function listAgencyEmployeeHistory(employeeId: string): Promise<Age
 }
 export async function createAgencyEmployee(input: Record<string, unknown>): Promise<string> {
   const parsed = AgencyCreateSchema.safeParse(input); if (!parsed.success) throw new Error("Champs invalides.");
-  const actor = await requireAgencyEmployeeActor(); const { data, error } = await createAdminClient().rpc("agency_create_employee", { p_actor_id: actor.id, p_agency_id: actor.agencyId, p_matricule: parsed.data.matricule, p_email: parsed.data.email, p_full_name: parsed.data.fullName });
+  const actor = await requireAgencyEmployeeActor(); const { data, error } = await createAdminClient().rpc("agency_create_employee", { p_actor_id: actor.id, p_agency_id: actor.agencyId, p_matricule: parsed.data.matricule, p_email: parsed.data.email, p_full_name: parsed.data.fullName, p_requested_access_mode: parsed.data.requestedAccessMode, p_notification_mode: parsed.data.notificationMode });
   if (error || typeof data !== "string") throw error ? rpcError(error, "Création impossible.") : new Error("Création impossible."); return data;
 }
 export async function saveAgencyEmployee(input: Record<string, unknown>): Promise<void> {
@@ -64,4 +64,10 @@ export async function requestAgencyEmployeeChange(input: Record<string, unknown>
 export async function decideAgencyEmployeeChange(input: Record<string, unknown>): Promise<void> {
   const parsed = AgencyDecisionSchema.safeParse(input); if (!parsed.success) throw new Error("Décision invalide. Un motif est obligatoire."); const actor = await requireCanManageHrReferential(); const d = parsed.data;
   const { error } = await createAdminClient().rpc("hr_decide_employee_change", { p_actor_id: actor.id, p_request_id: d.requestId, p_revision: d.revision, p_approve: d.decision === "APPROVE", p_reason: d.reason }); if (error) throw rpcError(error, "Décision impossible. Vérifiez les collisions et l’éligibilité du Manager RH.");
+}
+
+/** Read the server-side pilot gate. Errors keep assisted creation unavailable. */
+export async function isAssistedEmployeeCreationEnabled(actorId: string, agencyId: string): Promise<boolean> {
+  const { data, error } = await createAdminClient().rpc("assisted_access_enrollment_enabled", { p_actor_id: actorId, p_agency_id: agencyId });
+  return !error && data === true;
 }

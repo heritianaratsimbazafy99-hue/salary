@@ -1,6 +1,7 @@
 export type InvitationCandidate = {
   employeeId: string;
-  email: string;
+  email: string | null;
+  notificationMode?: "EMAIL" | "MANUAL";
   employeeName: string;
 };
 
@@ -22,7 +23,7 @@ export function buildInvitationCandidates(rows: ImportEmployeeCandidate[]): Invi
   const seen = new Set<string>();
 
   return rows.flatMap((row) => {
-    if (row.exists || seen.has(row.employeeId)) return [];
+    if (row.exists || !row.email || row.notificationMode === "MANUAL" || seen.has(row.employeeId)) return [];
     seen.add(row.employeeId);
     return [{ employeeId: row.employeeId, email: row.email, employeeName: row.employeeName }];
   });

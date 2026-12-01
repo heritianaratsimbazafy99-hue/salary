@@ -8,6 +8,8 @@ import {
 } from "@/lib/employees/linking";
 import { EMAIL_DELIVERY_UNCONFIRMED, sendPayslipPublishedEmail, sendPayslipPublishedEmails, type EmailDeliveryResult } from "@/lib/notifications/resend-server";
 
+type PayrollEmailRecipient = Pick<ProvisionedEmployeeAuthProfile, "email" | "fullName" | "invitationToken">;
+
 type SupabaseReadClient = Pick<SupabaseClient, "from">;
 type SupabasePublishClient = Pick<SupabaseClient, "auth" | "from" | "rpc">;
 
@@ -55,10 +57,11 @@ export type PublishImportResult = {
   periodEnd: string;
   periodStart: string;
   publishedCount: number;
+  manualNotificationCount: number;
   status: "PUBLISHED";
 };
 
-type PublishRpcResult = Omit<PublishImportResult, "emailFailedCount" | "emailSentCount" | "notificationCount">;
+type PublishRpcResult = Omit<PublishImportResult, "emailFailedCount" | "emailSentCount" | "notificationCount" | "manualNotificationCount">;
 
 export class PublishNotFoundError extends Error {}
 export class PublishIdentityConflictError extends Error {}
@@ -94,7 +97,7 @@ export async function publishPayrollImport(input: {
   }
 
   const writeSupabase = input.createWriteSupabase();
-  const provisionedEmployees: ProvisionedEmployeeAuthProfile[] = [];
+  const provisionedEmployees: PayrollEmailRecipient[] = [];
 
   // Commit the reviewed snapshot before creating invitations or sending messages.
   const { data, error } = await writeSupabase.rpc("publish_payroll_import_reviewed", {
@@ -119,6 +122,7 @@ export async function publishPayrollImport(input: {
   for (let start = 0; start < employeeIdentities.length; start += 8) {
     const batch = await Promise.all(employeeIdentities.slice(start, start + 8).map(async (employee) => {
       try {
+        if (employee.assisted) return employee.hasActiveProfile ? { email: employee.email, fullName: employee.fullName } : null;
         return await ensureEmployeeAuthProfile({
           agencyId: payrollImport.agencyId, email: employee.email,
           employeeId: employee.employeeId, fullName: employee.fullName,
@@ -126,7 +130,7 @@ export async function publishPayrollImport(input: {
         }, writeSupabase);
       } catch { return null; }
     }));
-    provisionedEmployees.push(...batch.filter((employee): employee is ProvisionedEmployeeAuthProfile => employee !== null));
+    provisionedEmployees.push(...batch.filter((employee): employee is Exclude<typeof employee, null> => employee !== null));
   }
   const emailResult = await sendPayslipPublishedNotifications({
     agencyId: result.agencyId,
@@ -145,6 +149,7 @@ export async function publishPayrollImport(input: {
     periodEnd: result.periodEnd,
     periodStart: result.periodStart,
     publishedCount: result.publishedCount,
+    manualNotificationCount: result.publishedCount - employeeIdentities.length,
     status: "PUBLISHED",
   };
 }
@@ -163,7 +168,7 @@ export async function isPayrollEmailDeliveryAllowed(
 
 async function sendPayslipPublishedNotifications(input: {
   agencyId: string;
-  provisionedEmployees: ProvisionedEmployeeAuthProfile[];
+  provisionedEmployees: PayrollEmailRecipient[];
   importId: string;
   sendPayslipEmail?: typeof sendPayslipPublishedEmail;
   supabase: SupabasePublishClient;
@@ -178,7 +183,7 @@ async function sendPayslipPublishedNotifications(input: {
   let sent = 0;
   let failed = 0;
 
-  const deliverable: Array<{ notification: (typeof notifications)[number]; employee: ProvisionedEmployeeAuthProfile }> = [];
+  const deliverable: Array<{ notification: (typeof notifications)[number]; employee: PayrollEmailRecipient }> = [];
   for (let offset = 0; offset < notifications.length; offset += 8) {
     const batch = await Promise.all(notifications.slice(offset, offset + 8).map(async (notification) => {
       const employee = employeesByEmail.get(notification.recipientEmail.toLowerCase());
@@ -357,10 +362,21 @@ async function loadPayrollImportEmployeeIdentities(
     if (!rows || rows.length < 500) break;
   }
 
+  // Modes belong to the current dossier, never inferred from payroll contact data.
+  const dossiers = new Map<string, { requested_access_mode?: string; notification_mode?: string; email?: string | null; is_active?: boolean; profile_id?: string | null; full_name?: string }>();
+  for (let offset = 0; offset < data.length; offset += 100) {
+    const ids = data.slice(offset, offset + 100).flatMap(row => typeof row.employee_id === "string" ? [row.employee_id] : []);
+    const { data: employees, error } = await supabase.from("employees").select("employee_id,requested_access_mode,notification_mode,email,is_active,profile_id,full_name")
+      .eq("agency_id", input.agencyId).in("employee_id", ids);
+    if (error) throw new Error("Impossible de vérifier les modes d’accès des salariés.");
+    for (const employee of employees ?? []) dossiers.set(employee.employee_id, employee);
+  }
   return ((data ?? []) as PayrollImportEmployeeRecord[]).flatMap((row) => {
+    const dossier = typeof row.employee_id === "string" ? dossiers.get(row.employee_id) : undefined;
+    const email = row.employee_email ?? dossier?.email;
     if (
-      typeof row.employee_id !== "string" ||
-      typeof row.employee_email !== "string" ||
+      typeof row.employee_id !== "string" || dossier?.notification_mode === "MANUAL" ||
+      typeof email !== "string" ||
       typeof row.employee_name !== "string"
     ) {
       return [];
@@ -368,7 +384,9 @@ async function loadPayrollImportEmployeeIdentities(
 
     return [
       {
-        email: row.employee_email,
+        email,
+        assisted: dossier?.requested_access_mode === "ASSISTED_PASSWORD",
+        hasActiveProfile: !!dossier?.profile_id && dossier.is_active === true,
         employeeId: row.employee_id,
         fullName: row.employee_name,
       },

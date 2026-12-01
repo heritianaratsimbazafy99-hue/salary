@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EmployeeAccessModeSchema, EmployeeNotificationModeSchema, EmployeeOptionalEmailSchema } from "./import-schema";
 import { EmployeeIdSchema } from "./identity";
 export const AgencyUuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 /** Calendar day used by lifecycle mutations, independent of the browser timezone. */
@@ -6,7 +7,7 @@ export function agencyToday(): string { return new Intl.DateTimeFormat("en-CA", 
 const validDay = (value: string) => { const date = new Date(`${value}T00:00:00Z`); return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value; };
 const revision = z.number().int().positive();
 const optionalId = z.union([AgencyUuid, z.literal(""), z.null()]).transform((value) => value || null);
-export const AgencyCreateSchema = z.object({ matricule: EmployeeIdSchema, fullName: z.string().trim().min(1).max(160), email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()) }).strict();
+export const AgencyCreateSchema = z.object({ matricule: EmployeeIdSchema, fullName: z.string().trim().min(1).max(160), email: EmployeeOptionalEmailSchema, requestedAccessMode: EmployeeAccessModeSchema.default("EMAIL_LINK"), notificationMode: EmployeeNotificationModeSchema.default("EMAIL") }).strict().superRefine((row, ctx) => { if (!row.email && (row.requestedAccessMode === "EMAIL_LINK" || row.notificationMode === "EMAIL")) ctx.addIssue({ code: "custom", path: ["email"], message: "Un email est obligatoire pour l’accès ou les notifications par email." }); });
 export const AgencyUpdateSchema = z.object({ employeeId: AgencyUuid, identityRevision: revision, operationalRevision: revision, fullName: z.string().trim().min(1).max(160), jobTitle: z.string().trim().max(160), departmentId: optionalId, siteId: optionalId, teamId: optionalId, reason: z.string().trim().min(3).max(300) }).strict();
 export const AgencyDepartureSchema = z.object({ employeeId: AgencyUuid, identityRevision: revision, lifecycleRevision: revision, departedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => { const date = new Date(`${value}T00:00:00Z`); return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value && value <= agencyToday(); }, "La date de départ doit être réelle et ne peut pas être future."), reason: z.enum(["RESIGNATION", "CONTRACT_END", "DISMISSAL", "RETIREMENT", "OTHER"]) }).strict();
 export const AGENCY_REQUEST_TYPES = ["RETURN", "EMAIL", "MATRICULE", "MANAGER"] as const;

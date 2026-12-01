@@ -60,7 +60,7 @@ jobs:
       - name: Setup Supabase CLI
         uses: supabase/setup-cli@v3
         with:
-          version: latest
+          version: 2.109.1
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
@@ -70,6 +70,9 @@ jobs:
 
       - name: Reset local database
         run: npm run db:reset:local
+
+      - name: Enable local phone password authentication without SMS provider
+        run: node scripts/operations/enable-local-phone-auth.mjs --local-only
 
       - name: Verify database lifecycle and retention
         run: |
@@ -92,6 +95,11 @@ jobs:
           docker exec -i supabase_db_salary-platform psql -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/tests/agency-payroll-invitations.sql
           docker exec -i supabase_db_salary-platform psql -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/tests/employee-email-change.sql
           docker exec -i supabase_db_salary-platform psql -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/tests/payroll-email-delivery-safety.sql
+          docker exec -i supabase_db_salary-platform psql -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/tests/assisted-access.sql
+          docker exec -i supabase_db_salary-platform psql -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/tests/assisted-employee-payroll.sql
+
+      - name: Verify native assisted authentication contract
+        run: node scripts/tests/assisted-auth-registry.mjs
 
       - name: Run authenticated browser tests
         run: npm run test:e2e -- --project=chromium
@@ -112,4 +120,6 @@ jobs:
 
       - name: Stop Supabase
         if: always()
-        run: supabase stop --no-backup
+        run: |
+          node scripts/operations/enable-local-phone-auth.mjs --local-only --restore || true
+          supabase stop --no-backup

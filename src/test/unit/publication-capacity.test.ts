@@ -19,6 +19,7 @@ describe("publication capacity", () => {
     const records: Record<string, Array<Record<string, unknown>>> = {
       payroll_imports: [{ id: "import", agency_id: "agency", period_start: "2026-10-01", period_end: "2026-10-31", status: "READY_FOR_PREVIEW" }],
       payroll_import_rows: Array.from({ length: 340 }, (_, index) => ({ employee_id: `EMP-${index}`, employee_email: `worker${index}@example.com`, employee_name: `Worker ${index}` })),
+      employees: Array.from({ length: 340 }, (_, index) => ({ employee_id: `EMP-${index}`, email: `worker${index}@example.com`, requested_access_mode: "EMAIL_LINK", notification_mode: "EMAIL", is_active: true, profile_id: null })),
       payslip_versions: notifications.map((row) => ({ payslip_id: row.resource_id })), notifications,
     };
     const client = { from: (table: string) => {
@@ -30,7 +31,7 @@ describe("publication capacity", () => {
         range: async (start: number, end: number) => ({ data: rows.slice(start, end + 1), error: null }),
         single: async () => ({ data: rows[0], error: null }),
         update: (value: Record<string, unknown>) => { update = value; return query; },
-        then: (resolve: (value: unknown) => unknown) => { if (update) rows.forEach((row) => Object.assign(row, update)); return Promise.resolve({ error: null }).then(resolve); },
+        then: (resolve: (value: unknown) => unknown) => { if (update) rows.forEach((row) => Object.assign(row, update)); return Promise.resolve({ data: rows, error: null }).then(resolve); },
       }; return query;
     }, rpc: async (name: string) => {
       if (name === "payroll_email_delivery_allowed") return { data: true, error: null };

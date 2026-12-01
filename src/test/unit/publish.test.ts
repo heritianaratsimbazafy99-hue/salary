@@ -491,6 +491,34 @@ describe("POST /api/imports/:importId/publish", () => {
     },
   );
 
+  it("publishes a manual dossier without invitation, Auth provisioning or email", async () => {
+    const { db } = createAuthorizedPublishClient();
+    seedPublishImport(db);
+    db.payroll_import_rows.push({ agency_id: AGENCY_ID, employee_id: "MANUAL-001", employee_email: null, employee_name: "Manual worker", import_id: IMPORT_ID });
+    db.employees.push({ agency_id: AGENCY_ID, employee_id: "MANUAL-001", email: null, full_name: "Manual worker", requested_access_mode: "ASSISTED_PASSWORD", notification_mode: "MANUAL", is_active: true, profile_id: null });
+    const admin = createAdminPublishClient(db); adminMocks.createAdminClient.mockReturnValue(admin);
+    const response = await POST(createPublishRequest(), createPublishContext(IMPORT_ID));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ data: { publishedCount: 1, manualNotificationCount: 1, emailSentCount: 0, emailFailedCount: 0, notificationCount: 0 } });
+    expect(notificationMocks.sendPayslipPublishedEmail).not.toHaveBeenCalled();
+    expect(admin.auth.admin.createUser).not.toHaveBeenCalled();
+    expect(db.employee_invitations).toHaveLength(0);
+  });
+  it("notifies an active assisted account by real email without issuing an invitation", async () => {
+    const { db } = createAuthorizedPublishClient();
+    seedPublishImport(db);
+    db.payroll_import_rows.push({ agency_id: AGENCY_ID, employee_id: "EMP-001", employee_email: "employee@example.com", employee_name: "Assisted worker", import_id: IMPORT_ID });
+    db.employees.push({ agency_id: AGENCY_ID, employee_id: "EMP-001", email: "employee@example.com", full_name: "Assisted worker", requested_access_mode: "ASSISTED_PASSWORD", notification_mode: "EMAIL", is_active: true, profile_id: "assisted-profile" });
+    seedPublishedNotification(db);
+    const admin = createAdminPublishClient(db); adminMocks.createAdminClient.mockReturnValue(admin);
+    const response = await POST(createPublishRequest(), createPublishContext(IMPORT_ID));
+    expect(response.status).toBe(200);
+    expect(notificationMocks.sendPayslipPublishedEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "employee@example.com" }));
+    expect(notificationMocks.sendPayslipPublishedEmail.mock.calls[0][0]).not.toHaveProperty("invitationToken");
+    expect(admin.auth.admin.createUser).not.toHaveBeenCalled();
+    expect(db.employee_invitations).toHaveLength(0);
+  });
+
   it("publishes through one transactional admin RPC after manager authorization", async () => {
     const { db } = createAuthorizedPublishClient();
     seedPublishImport(db);
@@ -518,6 +546,7 @@ describe("POST /api/imports/:importId/publish", () => {
         emailSentCount: 1,
         emailFailedCount: 0,
         notificationCount: 1,
+        manualNotificationCount: 0,
       },
     });
     expect(adminClient.rpc).toHaveBeenCalledWith("publish_payroll_import_reviewed", {
@@ -552,6 +581,7 @@ describe("POST /api/imports/:importId/publish", () => {
           emailFailedCount: 0,
           emailSentCount: 1,
           notificationCount: 1,
+        manualNotificationCount: 0,
           rowCount: 1,
           status: "PUBLISHED",
         }),
@@ -663,6 +693,7 @@ describe("POST /api/imports/:importId/publish", () => {
         emailSentCount: 0,
         emailFailedCount: 1,
         notificationCount: 1,
+        manualNotificationCount: 0,
       },
     });
     expect(db.notifications[0]).toMatchObject({
@@ -676,6 +707,7 @@ describe("POST /api/imports/:importId/publish", () => {
           emailFailedCount: 1,
           emailSentCount: 0,
           notificationCount: 1,
+        manualNotificationCount: 0,
         }),
       }),
     );

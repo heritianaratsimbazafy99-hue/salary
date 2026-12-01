@@ -13,7 +13,15 @@ Périmètre : 340 comptes salariés répartis dans deux agences. Le nombre de co
 | Supabase production | Free, pool Auth 10, maximum DB 60 | Le pool Auth local non borné n'est pas représentatif de ce projet. |
 | Vercel | Node 24, Fluid, région iad1, previews désactivées | Configuration identifiée ; aucune charge de 340 utilisateurs n'a été envoyée en production. |
 
-L'ouverture demande au minimum **680 emails** : 340 invitations et 340 confirmations d'activation. Une connexion ultérieure de chaque salarié ajoute 340 emails. Les confirmations d'activation passent directement par Resend ; les liens de connexion habituels passent par le SMTP de Supabase. API et SMTP partagent le quota du compte Resend.
+Dans le scénario historique tout-email, l'ouverture demande au minimum **680 emails** : 340 invitations et 340 confirmations d'activation. Une connexion ultérieure de chaque salarié ajoute 340 emails. Les confirmations d'activation passent directement par Resend ; les liens de connexion habituels passent par le SMTP de Supabase. API et SMTP partagent le quota du compte Resend.
+
+## Scénario accompagné Airtel (préparation, non ouvert en production)
+
+Si les 300 salariés Airtel sont effectivement admissibles au parcours accompagné et les 40 salariés Huawei conservent le parcours email, l'ouverture représente au minimum **80 emails** côté Huawei et **zéro email/SMS/message API WhatsApp** pour les activations accompagnées. Une connexion de chacun ajoute 40 emails côté Huawei et aucun message pour Airtel. Une publication pour 300 dossiers `MANUAL` et 40 dossiers `EMAIL` implique 300 personnes à informer manuellement et jusqu'à 40 notifications email, selon leur état d'accès. Les rôles administratifs, reprises et changements de contact ajoutent leurs propres envois.
+
+Ces volumes sont un scénario, pas un recensement : compter les modes réels par dossier et les exceptions avant chaque vague. Les comptes accompagnés utilisent toujours Auth, la base, le stockage et l'hébergement. Le coût API de messagerie est nul pour ce parcours ; développement, support, ligne téléphonique et Internet restent à financer. Aucun abonnement WhatsApp n'est nécessaire au bouton de copie.
+
+Commencer par 10–20 personnes disposant d'un numéro personnel vérifié. Mesurer activation, connexion autonome, récupération et refus de débit depuis le réseau partagé. Le garde applicatif limite chaque identifiant/action à cinq tentatives par quart d'heure, et chaque IP partagée à 1 000 connexions et 300 activations par quart d'heure (réseau d'opérateur ou de bureau un jour de paie) ; une IP saturée ne crée plus de clé par identifiant. Les limites natives Auth s'appliquent en plus. Ne pas ouvrir 300 enrôlements simultanément et ne pas assimiler ces seuils à une capacité testée en production. Voir le [guide opérateur et pilote](assisted-employee-access.md).
 
 Le passage à Pro ne supprime pas la limite de requêtes par seconde, les protections Auth par IP ni le plafond SMTP Supabase. Les invitations de publication sont envoyées par lots privés de 100. Les demandes individuelles d'activation et de connexion restent soumises à leurs limites ; organiser l'ouverture progressivement, même si les 340 invitations ont été publiées ensemble.
 

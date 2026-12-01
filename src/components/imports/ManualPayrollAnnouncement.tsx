@@ -1,0 +1,23 @@
+"use client";
+import { useState } from "react";
+import { Button } from "@/components/ui/Button";
+
+export function buildManualPayrollAnnouncement(origin: string) {
+  const loginUrl = new URL("/auth/login", origin).toString();
+  return `Les nouvelles fiches sont disponibles dans votre espace MadajobPay : ${loginUrl}. Connectez-vous avec votre accès personnel.`;
+}
+
+export function ManualPayrollAnnouncement() {
+  const [status, setStatus] = useState("");
+  async function copy() {
+    try { await navigator.clipboard.writeText(buildManualPayrollAnnouncement(window.location.origin)); setStatus("Annonce copiée. Vous pouvez la transmettre par votre canal habituel."); }
+    catch { setStatus("Copie indisponible. Sélectionnez le texte ci-dessous pour le copier."); }
+  }
+  return <section className="grid gap-3 rounded-2xl border border-border p-4" aria-label="Annonce manuelle">
+    <h3 className="font-semibold">Informer les salariés manuellement</h3>
+    <p className="text-sm text-muted-foreground">Aucun message automatique pour le circuit manuel. La copie ne constitue pas un envoi ni une confirmation de réception.</p>
+    <Button type="button" variant="secondary" onClick={copy}>Copier l’annonce</Button>
+    {status ? <p role="status" className="text-sm">{status}</p> : null}
+    {status.startsWith("Copie indisponible") ? <p className="select-all text-sm">{buildManualPayrollAnnouncement(window.location.origin)}</p> : null}
+  </section>;
+}

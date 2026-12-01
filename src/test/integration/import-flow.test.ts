@@ -496,6 +496,7 @@ describe("POST /api/imports", () => {
     db.employees.push({
       agency_id: AGENCY_ID,
       employee_id: "EMP-001",
+      email: "employee@example.com", is_active: true, requested_access_mode: "EMAIL_LINK", notification_mode: "EMAIL",
     });
 
     const formData = new FormData();
@@ -589,6 +590,7 @@ describe("POST /api/imports", () => {
     db.employees.push({
       agency_id: AGENCY_ID,
       employee_id: "EMP-001",
+      email: "employee@example.com", is_active: true, requested_access_mode: "EMAIL_LINK", notification_mode: "EMAIL",
     });
 
     const formData = new FormData();
@@ -640,6 +642,7 @@ describe("POST /api/imports", () => {
     db.employees.push({
       agency_id: AGENCY_ID,
       employee_id: "EMP-001",
+      email: "employee@example.com", is_active: true, requested_access_mode: "EMAIL_LINK", notification_mode: "EMAIL",
     });
 
     const formData = new FormData();
@@ -695,7 +698,7 @@ describe("POST /api/imports", () => {
     const rows = Array.from({ length: 2000 }, (_, index) => ({
       ...validPayrollRow, email: `employee-${index}@example.com`, employee_id: `EMP-${String(index).padStart(4, "0")}`,
     }));
-    db.employees.push(...rows.map((row) => ({ agency_id: AGENCY_ID, employee_id: row.employee_id })));
+    db.employees.push(...rows.map((row) => ({ agency_id: AGENCY_ID, employee_id: row.employee_id, email: row.email, is_active: true, requested_access_mode: "EMAIL_LINK", notification_mode: "EMAIL" })));
     const formData = new FormData();
     appendRequiredImportFields(formData, await createPayrollFile(rows));
     const response = await POST(createImportRequest(formData));
@@ -772,6 +775,7 @@ describe("POST /api/imports", () => {
     db.employees.push({
       agency_id: AGENCY_ID,
       employee_id: "EMP-001",
+      email: "employee@example.com", is_active: true, requested_access_mode: "EMAIL_LINK", notification_mode: "EMAIL",
     });
 
     const formData = new FormData();

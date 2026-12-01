@@ -9,6 +9,8 @@ import {
 } from "./helpers/supabase-fixtures";
 
 test("manager publishes a payroll import and employee/HR can see it", async ({ page }, testInfo) => {
+  // Three real Auth sessions, publication, exports and audit also compile cold routes in development.
+  test.setTimeout(120_000);
   const fixture = await createPayrollE2EFixture();
 
   try {

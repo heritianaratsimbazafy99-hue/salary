@@ -9,7 +9,7 @@ export type AgencyManagerProfile = {
   id: string; email: string; full_name: string; role: "agency_manager"; is_active: boolean;
   agency_memberships: { agency_id: string }[];
 };
-export type EmployeeAccess = { id: string; employee_id: string; full_name: string; email: string; agency_id: string; is_active: boolean };
+export type EmployeeAccess = { id: string; employee_id: string; full_name: string; email: string | null; agency_id: string; is_active: boolean };
 const ManagerInput = z.object({
   agencyId: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i), fullName: z.string().trim().min(1).max(160),
   email: z.string().trim().email().transform((email) => email.toLowerCase()),
