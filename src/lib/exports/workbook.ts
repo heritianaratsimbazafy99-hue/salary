@@ -19,3 +19,16 @@ export async function buildExportWorkbook(rows: ImportReportExportRow[] | Publis
   sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: keys.length } };
   return new Uint8Array(await book.xlsx.writeBuffer());
 }
+
+/** Generic sheet with human headers; cells are primitive strings or numbers only. */
+export async function buildTableWorkbook(sheetName: string, headers: string[], rows: Array<Array<string | number>>): Promise<Uint8Array> {
+  const book = new ExcelJS.Workbook();
+  book.creator = "Salary";
+  const sheet = book.addWorksheet(sheetName);
+  sheet.columns = headers.map((header) => ({ header, width: Math.max(14, Math.min(40, header.length + 6)) }));
+  for (const row of rows) sheet.addRow(row);
+  sheet.getRow(1).font = { bold: true };
+  sheet.views = [{ state: "frozen", ySplit: 1 }];
+  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } };
+  return new Uint8Array(await book.xlsx.writeBuffer());
+}

@@ -1,7 +1,8 @@
 import type { AppRole } from "@/lib/roles";
 import { toCsv } from "@/lib/payroll/csv";
 
-export type ExportType = "IMPORT_REPORT" | "PUBLISHED_PAYSLIPS";
+export type ExportType = "IMPORT_REPORT" | "PUBLISHED_PAYSLIPS" | "PUBLICATION_TRACKING";
+export const EXPORT_TYPES = ["IMPORT_REPORT", "PUBLISHED_PAYSLIPS", "PUBLICATION_TRACKING"] as const satisfies readonly ExportType[];
 
 export type ImportReportExportRow = {
   agencyId: string;
@@ -39,7 +40,7 @@ export function canCreateExport(input: {
 
   return (
     input.role === "agency_manager" &&
-    input.exportType === "IMPORT_REPORT" &&
+    (input.exportType === "IMPORT_REPORT" || input.exportType === "PUBLICATION_TRACKING") &&
     hasAgencyId(input.actorAgencyId) &&
     hasAgencyId(input.requestedAgencyId) &&
     input.actorAgencyId === input.requestedAgencyId

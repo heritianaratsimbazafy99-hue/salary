@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import { PayslipView } from "@/components/payslips/PayslipView";
 import { PrintPayslipButton } from "@/components/payslips/PrintPayslipButton";
 import { DownloadPayslipPdfButton } from "@/components/payslips/DownloadPayslipPdfButton";
+import { PayslipViewTracker } from "@/components/payslips/PayslipViewTracker";
 import { AccessDenied } from "@/components/shell/AccessDenied";
 import { AppShell } from "@/components/shell/AppShell";
 import { HeaderStat, PageHeader } from "@/components/shell/PageHeader";
@@ -110,6 +111,7 @@ export default async function EmployeePayslipsPage({
                 </p>
                 <div className="flex flex-wrap items-start gap-2">
                   <DownloadPayslipPdfButton key={selectedPayslip.id} payslipId={selectedPayslip.id} />
+                  <PayslipViewTracker key={`view-${selectedPayslip.id}`} payslipId={selectedPayslip.id} />
                   <PrintPayslipButton />
                 </div>
               </div>

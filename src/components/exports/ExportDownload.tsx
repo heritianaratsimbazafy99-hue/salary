@@ -17,9 +17,11 @@ type Props = {
   periodStart?: string;
   periodEnd?: string;
   allowPdf?: boolean;
+  /** Publication follow-up only: exports the list as currently filtered. */
+  trackingFilter?: string;
 };
 
-export function ExportDownload({ agencyId, importId, exportType = "IMPORT_REPORT", periodStart, periodEnd, allowPdf = false }: Props) {
+export function ExportDownload({ agencyId, importId, exportType = "IMPORT_REPORT", periodStart, periodEnd, allowPdf = false, trackingFilter }: Props) {
   const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -29,7 +31,7 @@ export function ExportDownload({ agencyId, importId, exportType = "IMPORT_REPORT
     setError("");
     setSuccess("");
     try {
-      const response = await fetch("/api/exports", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agencyId, importId, exportType, periodStart, periodEnd, format }) }).catch(() => null);
+      const response = await fetch("/api/exports", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agencyId, importId, exportType, periodStart, periodEnd, format, trackingFilter }) }).catch(() => null);
       if (!response) throw new Error(NETWORK_ERROR_MESSAGE);
       if (!response.ok) {
         const failure = await readApiResponse(response);
