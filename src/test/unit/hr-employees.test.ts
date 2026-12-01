@@ -100,3 +100,26 @@ describe("HR employee files", () => {
     await expect(getOwnEmployeeFiles()).rejects.toThrow("Action non autorisee.");
   });
 });
+
+describe("firstAgencyWithEmployees", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    supabaseMocks.createServerClient.mockReset();
+  });
+
+  it("skips empty agencies and keeps the given order", async () => {
+    const EMPTY = "00000000-0000-4000-8000-0000000000a2";
+    const counts: Record<string, number> = { [EMPTY]: 0, [AGENCY]: 3 };
+    const base = serverClient("hr_central");
+    supabaseMocks.createServerClient.mockResolvedValue({
+      ...base,
+      from: vi.fn((table: string) => table === "employees"
+        ? { select: vi.fn(() => ({ eq: vi.fn(async (_column: string, id: string) => ({ count: counts[id] ?? 0, error: null })) })) }
+        : base.from()),
+    });
+    const { firstAgencyWithEmployees } = await import("../../lib/hr/employees");
+    await expect(firstAgencyWithEmployees([EMPTY, AGENCY])).resolves.toBe(AGENCY);
+    await expect(firstAgencyWithEmployees([EMPTY])).resolves.toBeNull();
+    await expect(firstAgencyWithEmployees(["not-a-uuid"])).resolves.toBeNull();
+  });
+});

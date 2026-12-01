@@ -29,6 +29,15 @@ describe("payslip document and PDF", () => {
     const bytes = await renderPayslipsPdf([long, payslip]);
     expect((await PDFDocument.load(bytes)).getPageCount()).toBeGreaterThan(3);
   });
+  it("renders human dates and category labels with the standard PDF font", async () => {
+    const bytes = await renderEmployeePayslipPdf({
+      ...payslip,
+      periodStart: "2026-12-15",
+      periodEnd: "2027-01-14",
+      payItems: [{ id: "1", label: "Prime", category: "OVERTIME", amount: 10 }],
+    });
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+  });
   it("rejects unrepresentable text without silently replacing names", async () => {
     await expect(renderEmployeePayslipPdf({ ...payslip, employeeName: "社員" })).rejects.toThrow("caractère");
   });

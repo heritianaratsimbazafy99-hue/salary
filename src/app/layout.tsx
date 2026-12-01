@@ -16,7 +16,12 @@ const sora = Sora({
 });
 
 export const metadata: Metadata = {
-  title: "MadajobPay | Vos fiches de paie, en clair et en sécurité",
+  // Each page sets its own short title ("Imports de paie") rendered as
+  // "Imports de paie · MadajobPay"; pages without one keep the brand title.
+  title: {
+    default: "MadajobPay | Vos fiches de paie, en clair et en sécurité",
+    template: "%s · MadajobPay",
+  },
   description:
     "MadajobPay donne aux salariés un accès simple et sécurisé à leurs fiches de paie : connexion par lien magique, historique complet, confidentialité garantie.",
 };

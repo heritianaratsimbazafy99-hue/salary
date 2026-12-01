@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Contact } from "lucide-react";
@@ -15,6 +16,7 @@ import { agencyToday } from "@/lib/employees/agency-schemas";
 import { getAgencyEmployee, getAgencyEmployeeOptions, listAgencyChangeRequests, listAgencyEmployeeHistory, type AgencyEmployee } from "@/lib/employees/agency-management";
 import { departEmployeeAction, requestEmployeeChangeAction, saveEmployeeAction } from "../actions";
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Fiche salarié" };
 const requestLabels: Record<string, string> = { RETURN: "Retour dans l’effectif", EMAIL: "Email de connexion", MATRICULE: "Correction du matricule", MANAGER: "Changement de Manager RH" };
 const actionLabels: Record<string, string> = { "employee.created": "Création du salarié", "employee.updated": "Modification du dossier", "employee.departed": "Départ enregistré", "employee.return_requested": "Demande de retour", "employee.email_requested": "Demande de correction d’email", "employee.matricule_requested": "Demande de correction de matricule", "employee.manager_requested": "Demande de changement de Manager RH", "employee.return_decided": "Décision RH sur le retour", "employee.email_decided": "Décision RH sur l’email", "employee.matricule_decided": "Décision RH sur le matricule", "employee.manager_decided": "Décision RH sur le Manager RH", "employee.invitation_requested": "Invitation demandée", "employee.email_verification_requested": "Vérification de la nouvelle adresse demandée", "employee.email_verified": "Nouvelle adresse vérifiée", "employee.email_verification_cancelled": "Vérification de l’adresse annulée", "employee.email_verification_expired": "Vérification de l’adresse expirée", "payroll.departure_approved": "Paie après départ validée" };
 const roleLabels: Record<string, string> = { agency_manager: "Responsable d’agence", hr_central: "RH", super_admin: "Superadmin" };

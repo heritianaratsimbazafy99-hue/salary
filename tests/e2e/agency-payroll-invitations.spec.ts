@@ -42,7 +42,7 @@ test("explicit individual and selected invitations work before payroll and retry
       await route.abort("failed");
       await page.unroute("**/api/manager/employees/invitations");
     });
-    await page.getByRole("button", { name: "Confirmer et envoyer les invitations" }).click();
+    await page.getByRole("button", { name: "Confirmer et envoyer l’invitation" }).click();
     await expect(page.getByRole("status").filter({ hasText: /fetch|réseau|Failed|Network/i })).toBeVisible();
     const firstMessages = await messages(page.request, fixture.employeeEmail);
     expect(firstMessages).toHaveLength(1);
@@ -55,7 +55,7 @@ test("explicit individual and selected invitations work before payroll and retry
     // Model the provider acknowledgement having succeeded while durable result
     // recording failed. Retrying must use its existing token and provider key.
     expect((await fixture.admin.from("agency_invitation_jobs").update({ status: "FAILED", lease_until: null }).eq("id", firstJob.data!.id)).error).toBeNull();
-    await page.getByRole("button", { name: "Confirmer et envoyer les invitations" }).click();
+    await page.getByRole("button", { name: "Confirmer et envoyer l’invitation" }).click();
     await expect(page.getByRole("status").filter({ hasText: "1 invitation(s) envoyée(s)" })).toBeVisible();
     expect(await messages(page.request, fixture.employeeEmail)).toHaveLength(1);
     expect((await fixture.admin.from("employee_invitations").select("token_hash").eq("agency_id", fixture.agencyId).eq("employee_id", matricule).single()).data).toEqual(invitation.data);

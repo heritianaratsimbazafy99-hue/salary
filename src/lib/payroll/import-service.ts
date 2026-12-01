@@ -235,7 +235,7 @@ function validateRowsMatchImportPeriod(
       errors.push({
         errorCode: "period_mismatch",
         fieldName: "periodStart",
-        message: "La periode de debut de la ligne ne correspond pas a la periode d'import.",
+        message: "La date de début de la ligne ne correspond pas à la période de l'import.",
         rawValue: row.data.periodStart,
       });
     }
@@ -244,7 +244,7 @@ function validateRowsMatchImportPeriod(
       errors.push({
         errorCode: "period_mismatch",
         fieldName: "periodEnd",
-        message: "La periode de fin de la ligne ne correspond pas a la periode d'import.",
+        message: "La date de fin de la ligne ne correspond pas à la période de l'import.",
         rawValue: row.data.periodEnd,
       });
     }

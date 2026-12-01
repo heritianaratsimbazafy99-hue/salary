@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { reconcileEmailChange, requestUnlinkedEmailVerification } from "@/lib/employees/identity-change";
 import { revalidatePath } from "next/cache";
@@ -14,6 +15,7 @@ import { requireCanManageHrReferential } from "@/lib/admin/auth";
 import { AUTH_REQUIRED_ERROR_MESSAGE, FORBIDDEN_ERROR_MESSAGE } from "@/lib/admin/permissions";
 import { decideAgencyEmployeeChange, listAgencyChangeRequests } from "@/lib/employees/agency-management";
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Demandes des agences" };
 const kinds: Record<string, string> = { RETURN: "Retour dans l’effectif", EMAIL: "Email de connexion", MATRICULE: "Matricule", MANAGER: "Manager RH" };
 const statuses: Record<string, string> = { PENDING: "En attente", REJECTED: "Refusée", EXECUTED: "Réalisée", APPROVED_PENDING_VERIFICATION: "Acceptée — adresse à vérifier", APPROVED: "Acceptée", CANCELLED: "Annulée" };
 const feedbackMessages: Record<string, string> = { decision: "Décision enregistrée. Un email accepté attend encore la vérification de la nouvelle adresse.", sent: "Vérification envoyée. Le changement attend la confirmation du destinataire.", executed: "Nouvelle adresse vérifiée et changement réalisé.", cancelled: "Vérification annulée. L’ancienne adresse reste effective." };

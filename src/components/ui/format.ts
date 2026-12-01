@@ -55,10 +55,53 @@ export function formatDay(isoDate: string) {
   return new Intl.DateTimeFormat("fr-MG", { dateStyle: "medium", timeZone: "UTC" }).format(date);
 }
 
-export function formatDateTime(value: string) {
+/** Time zone used for timestamps shown to users (agencies are in Madagascar). */
+export const DISPLAY_TIME_ZONE = "Indian/Antananarivo";
+
+/** "1 nov. 2026 à 14:05" style timestamp, rendered in Madagascar time whatever the server zone. */
+export function formatDateTime(value: string | null | undefined) {
+  if (!value) return "Date inconnue";
   const date = new Date(value);
-  if (!value || Number.isNaN(date.getTime())) return "Date inconnue";
-  return new Intl.DateTimeFormat("fr-MG", { dateStyle: "medium", timeStyle: "short" }).format(date);
+  if (Number.isNaN(date.getTime())) return "Date inconnue";
+  const day = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: DISPLAY_TIME_ZONE }).format(date);
+  const time = new Intl.DateTimeFormat("fr-FR", { timeStyle: "short", timeZone: DISPLAY_TIME_ZONE }).format(date);
+  return `${day} à ${time}`;
+}
+
+/**
+ * Human label for a payroll period given as ISO calendar dates (YYYY-MM-DD):
+ * - a full calendar month → "novembre 2026";
+ * - same year → "1 nov. → 15 nov. 2026";
+ * - otherwise → "15 déc. 2026 → 14 janv. 2027".
+ * Unparseable input falls back to the raw values so nothing silently disappears.
+ */
+export function formatPeriod(start: string, end: string, { separator = " → " }: { separator?: string } = {}) {
+  const startDate = parseIsoDate(start);
+  const endDate = parseIsoDate(end);
+  if (!startDate || !endDate) return [start, end].filter(Boolean).join(separator);
+
+  const sameMonth =
+    startDate.getUTCFullYear() === endDate.getUTCFullYear() && startDate.getUTCMonth() === endDate.getUTCMonth();
+  const lastDayOfMonth = new Date(Date.UTC(endDate.getUTCFullYear(), endDate.getUTCMonth() + 1, 0)).getUTCDate();
+  if (sameMonth && startDate.getUTCDate() === 1 && endDate.getUTCDate() === lastDayOfMonth) {
+    return formatMonthLong(start);
+  }
+  if (startDate.getTime() === endDate.getTime()) return formatDay(start);
+
+  const dayMonth = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+  const full = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  if (startDate.getUTCFullYear() === endDate.getUTCFullYear()) {
+    return `${dayMonth.format(startDate)}${separator}${full.format(endDate)}`;
+  }
+  return `${full.format(startDate)}${separator}${full.format(endDate)}`;
+}
+
+/** Date part of a timestamp ("1 nov. 2026"), in Madagascar time. */
+export function formatDate(value: string | null | undefined) {
+  if (!value) return "Date inconnue";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Date inconnue";
+  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: DISPLAY_TIME_ZONE }).format(date);
 }
 
 export function formatTime(value: string) {

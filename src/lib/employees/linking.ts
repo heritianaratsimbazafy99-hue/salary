@@ -135,7 +135,7 @@ export async function linkEmployeeAuthProfile(
   const authUserId = typeof authUser?.id === "string" ? authUser.id : null;
 
   if (authUserError || !authUserId) {
-    throw new Error("Impossible de creer le compte salarie.");
+    throw new Error("Impossible de créer le compte salarié.");
   }
 
   const { data: profileData, error: profileError } = await admin
@@ -153,7 +153,7 @@ export async function linkEmployeeAuthProfile(
 
   if (profileError || !profileId) {
     await admin.auth.admin.deleteUser(authUserId);
-    throw new Error("Impossible de creer le profil salarie.");
+    throw new Error("Impossible de créer le profil salarié.");
   }
 
   const { data: employeeData, error: employeeError } = await admin
@@ -176,7 +176,7 @@ export async function linkEmployeeAuthProfile(
   ) {
     await admin.from("profiles").delete().eq("id", profileId);
     await admin.auth.admin.deleteUser(authUserId);
-    throw new Error("Impossible de rattacher le salarie a son compte.");
+    throw new Error("Impossible de rattacher le salarié à son compte.");
   }
 
   return {
@@ -320,7 +320,7 @@ async function findExistingEmployee(
   const employee = data as EmployeeRecord | null;
 
   if (error) {
-    throw new Error("Impossible de charger le salarie.");
+    throw new Error("Impossible de charger le salarié.");
   }
 
   if (!employee) {
@@ -384,7 +384,7 @@ async function upsertPublicationEmployee(
     employee.full_name !== input.identity.fullName ||
     employee.is_active !== true
   ) {
-    throw new Error("Impossible de rattacher le salarie a son compte.");
+    throw new Error("Impossible de rattacher le salarié à son compte.");
   }
 }
 
@@ -395,7 +395,7 @@ export async function upsertPendingEmployeeInvitation(
   input: { identity: EmployeeIdentity; invitedBy: string; cooldownMs?: number },
 ) {
   if (!UUID_PATTERN.test(input.invitedBy)) {
-    throw new Error("Impossible de creer l'invitation salarie.");
+    throw new Error("Impossible de créer l'invitation salarié.");
   }
 
   const existingInvitation = await findPendingEmployeeInvitation(admin, input.identity);
@@ -433,7 +433,7 @@ export async function upsertPendingEmployeeInvitation(
       throw new InvitationCooldownError("Invitation modifiée par une autre demande.");
     }
     if (error || data?.id !== existingInvitation.id) {
-      throw new Error("Impossible de creer l'invitation salarie.");
+      throw new Error("Impossible de créer l'invitation salarié.");
     }
 
     return {
@@ -463,7 +463,7 @@ export async function upsertPendingEmployeeInvitation(
     .single();
 
   if (error || typeof data?.id !== "string") {
-    throw new Error("Impossible de creer l'invitation salarie.");
+    throw new Error("Impossible de créer l'invitation salarié.");
   }
 
   return {
@@ -486,7 +486,7 @@ async function findPendingEmployeeInvitation(
     .maybeSingle();
 
   if (error) {
-    throw new Error("Impossible de charger l'invitation salarie.");
+    throw new Error("Impossible de charger l'invitation salarié.");
   }
 
   if (!data) {
@@ -497,7 +497,7 @@ async function findPendingEmployeeInvitation(
     "id", "email", "employee_id", "full_name", "invited_by", "token_hash", "expires_at", "updated_at",
   ] as const;
   if (requiredFields.some((field) => typeof data[field] !== "string")) {
-    throw new Error("Invitation salarie invalide.");
+    throw new Error("Invitation salarié invalide.");
   }
 
   return data as ExistingInvitationRecord;

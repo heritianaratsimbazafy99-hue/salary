@@ -62,7 +62,7 @@ describe("AnalyticsPage", () => {
 
     expect(screen.getByRole("heading", { name: "Acces refuse" })).toBeTruthy();
     expect(screen.getByText("Votre role ne permet pas d'ouvrir cette page.")).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Analytics paie" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Analyses de paie" })).toBeNull();
     expect(screen.queryByText("Acces reserve RH centrale et super admin")).toBeNull();
     expect(screen.queryByText("Brut total")).toBeNull();
     expect(analyticsPageMocks.createClient).not.toHaveBeenCalled();
@@ -111,7 +111,7 @@ describe("AnalyticsPage", () => {
       "agency_name,employee_id,employee_name,period_start,period_end,gross_amount,deductions_total,net_amount",
     );
     // The agency also labels the distribution chart; assert the detail table rows.
-    const table = within(screen.getByRole("table", { name: "Lignes analytics paie" }));
+    const table = within(screen.getByRole("table", { name: "Lignes de l'analyse de paie" }));
     expect(table.getByText("Agence Nord")).toBeTruthy();
     expect(table.getByText("Employee One")).toBeTruthy();
     expect(table.getByText("EMP-001")).toBeTruthy();

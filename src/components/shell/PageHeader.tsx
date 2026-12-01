@@ -79,7 +79,7 @@ export function HeaderStat({
         </span>
       ) : null}
       <div className="min-w-0">
-        <p className="truncate text-[0.6rem] font-semibold uppercase tracking-wide text-primary-foreground/70 sm:text-[0.68rem] sm:tracking-wider">{label}</p>
+        <p className="text-xs font-semibold uppercase leading-4 tracking-wide text-primary-foreground/80">{label}</p>
         <p className="truncate font-display text-base font-bold tabular-nums sm:text-lg">{value}</p>
       </div>
     </div>

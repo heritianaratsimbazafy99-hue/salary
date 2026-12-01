@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Filter, MessageSquareReply, MessageSquareText } from "lucide-react";
@@ -13,6 +14,7 @@ import { requireCanManageHrReferential } from "@/lib/admin/auth";
 import { AUTH_REQUIRED_ERROR_MESSAGE, FORBIDDEN_ERROR_MESSAGE } from "@/lib/admin/permissions";
 import { HR_REQUEST_STATUSES, REQUEST_STATUS_LABEL, listRequests, replyRequest } from "@/lib/hr/requests";
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Demandes RH" };
 async function reply(form: FormData): Promise<AdminFormResult> {
   "use server";
   const text = (name: string) => String(form.get(name) ?? "");

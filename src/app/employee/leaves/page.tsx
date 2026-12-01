@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { CalendarDays, CalendarPlus, History, Wallet } from "lucide-react";
 import { LeaveCancelForm, LeaveList } from "@/components/hr/LeaveList";
@@ -16,6 +17,7 @@ import { getOwnEmployeeFiles } from "@/lib/hr/employees";
 import { BALANCE_MOVEMENT_LABEL } from "@/lib/hr/labels";
 import { cancelLeave, createLeave, getLeaveBalances, listLeaves } from "@/lib/hr/leaves";
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Mes congés" };
 async function request(form: FormData): Promise<AdminFormResult> {
   "use server";
   try { await createLeave(leaveInput(form)); } catch (error) { return { error: error instanceof Error ? error.message : "Demande impossible." }; }
@@ -43,7 +45,7 @@ export default async function EmployeeLeavesPage() {
   const pending = entries.filter((entry) => entry.status === "PENDING").length;
   return <AppShell role="employee"><div className="flex flex-col gap-6 sm:gap-8">
     <PageHeader eyebrow="Espace salarié" title="Mes congés" icon={CalendarDays} description="Demandez un congé ou une absence et suivez les décisions. Le solde est tenu par le service RH.">
-      <div className="grid grid-cols-2 gap-2 sm:gap-3"><HeaderStat icon={Wallet} label="Solde congés payés" value={`${totalBalance} j`} /><HeaderStat icon={CalendarDays} label="En attente" value={pending} /></div>
+      <div className="grid grid-cols-2 gap-2 sm:gap-3"><HeaderStat icon={Wallet} label="Solde congés payés" value={employments.length ? `${totalBalance} j` : <span className="block whitespace-normal font-sans text-sm font-semibold leading-5">Solde disponible après création de votre dossier RH</span>} /><HeaderStat icon={CalendarDays} label="En attente" value={pending} /></div>
     </PageHeader>
     {employments.length ? <Panel icon={CalendarPlus} tone="accent" title="Nouvelle demande" titleId="new-leave">
       <AdminForm action={request} label="Nouvelle demande de congé" resetOnSuccess className="grid gap-4 sm:grid-cols-2">

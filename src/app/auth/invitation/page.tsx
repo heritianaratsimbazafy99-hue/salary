@@ -9,7 +9,7 @@ import { ActivationForm } from "./ActivationForm";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: "Activer mon espace salarié | MadajobPay",
+  title: "Activer mon espace salarié",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

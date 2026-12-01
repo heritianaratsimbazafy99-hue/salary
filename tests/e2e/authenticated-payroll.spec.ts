@@ -29,8 +29,8 @@ test("manager publishes a payroll import and employee/HR can see it", async ({ p
     });
 
     await expect(page.getByRole("heading", { name: "Imports de paie" })).toBeVisible();
-    await page.getByLabel("Debut de periode").fill(fixture.periodStart);
-    await page.getByLabel("Fin de periode").fill(fixture.periodEnd);
+    await page.getByLabel("Début de période").fill(fixture.periodStart);
+    await page.getByLabel("Fin de période").fill(fixture.periodEnd);
     await page.getByLabel("Fichier Excel").setInputFiles(workbookPath);
     await page.getByRole("button", { name: "Importer" }).click();
 
@@ -41,8 +41,8 @@ test("manager publishes a payroll import and employee/HR can see it", async ({ p
     await expect(page.getByRole("heading", { name: "Mapping des colonnes" })).toBeVisible();
     await expect(page.getByText("cafeteria")).toBeVisible();
 
-    await page.getByLabel("Categorie").selectOption("BENEFIT");
-    await page.getByRole("button", { name: "Enregistrer les mappings" }).click();
+    await page.getByLabel("Catégorie").selectOption("BENEFIT");
+    await page.getByRole("button", { name: "Enregistrer le classement des colonnes" }).click();
     await expect(page.getByRole("button", { name: "Publier" })).toBeVisible({ timeout: 15_000 });
 
     await page.getByRole("button", { name: "Publier" }).click();

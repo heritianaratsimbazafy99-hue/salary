@@ -13,10 +13,11 @@ export function EmployeeImportUpload() {
       router.push(`/manager/employees/imports/${result.id}`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Connexion interrompue. Réessayez."); setPending(false); }
   }}>
-    <label htmlFor="employee-import-file" className="font-medium">Fichier salariés XLSX</label>
+    <label htmlFor="employee-import-file" className="font-medium">Fichier Excel des salariés (.xlsx)</label>
     <input id="employee-import-file" name="file" type="file" accept=".xlsx" required disabled={pending} className="w-full min-w-0 max-w-full rounded-lg border border-border p-3" />
-    <p className="text-sm text-muted-foreground">4 Mo et 1 000 lignes maximum. Matricules au format texte, zéros initiaux conservés. Remplacez les formules par des valeurs. Supprimez les lignes d’exemple du modèle. Le modèle v2 ajoute requested_access_mode et notification_mode ; le modèle historique à trois colonnes reste accepté. Sans email, indiquez ASSISTED_PASSWORD et MANUAL (pilote autorisé uniquement).</p>
-    <p className="text-sm text-muted-foreground">Création uniquement : aucun fichier source conservé, aucune paie ni invitation envoyée. Les rapports expirent après 30 jours.</p>
+    <p className="text-sm text-muted-foreground">4 Mo et 1 000 lignes maximum. Saisissez les matricules au format texte pour garder les zéros du début, remplacez les formules par des valeurs et supprimez les lignes d’exemple du modèle.</p>
+    <p className="text-sm text-muted-foreground">Le modèle actuel contient deux colonnes pour le mode de connexion et la façon de prévenir le salarié ; l’ancien modèle à trois colonnes (matricule, nom, email) reste accepté. Pour un salarié sans email, suivez les indications du modèle (agences autorisées uniquement).</p>
+    <p className="text-sm text-muted-foreground">Ce fichier sert uniquement à créer des salariés : il n’est pas conservé et n’envoie ni fiche de paie ni invitation. Les rapports restent consultables 30 jours.</p>
     {error ? <p role="alert" className="text-destructive">{error}</p> : null}
     <button type="submit" disabled={pending} className={buttonClasses({ className: "w-full min-w-0 scroll-mb-32 scroll-mt-20 whitespace-normal" })}>{pending ? "Analyse du fichier…" : "Prévisualiser le fichier"}</button>
   </form>;

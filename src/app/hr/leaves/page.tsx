@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { CalendarDays, Filter, Hourglass } from "lucide-react";
@@ -15,6 +16,7 @@ import { AUTH_REQUIRED_ERROR_MESSAGE, FORBIDDEN_ERROR_MESSAGE } from "@/lib/admi
 import { HR_LEAVE_STATUSES, LEAVE_STATUS_LABEL } from "@/lib/hr/labels";
 import { listLeaves } from "@/lib/hr/leaves";
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Congés et absences" };
 async function decide(form: FormData): Promise<AdminFormResult> {
   "use server";
   const result = await runDecision(form);

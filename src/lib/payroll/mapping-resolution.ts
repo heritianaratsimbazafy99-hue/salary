@@ -217,7 +217,7 @@ function normalizeMappings(
 
   const missingColumns = input.requiredColumns.filter((column) => !mappingBySourceColumn.has(column));
   if (missingColumns.length > 0) {
-    throw new ResolveMappingValidationError("Toutes les colonnes inconnues doivent etre mappees.");
+    throw new ResolveMappingValidationError("Toutes les colonnes inconnues doivent être classées.");
   }
 
   return Array.from(mappingBySourceColumn.values());

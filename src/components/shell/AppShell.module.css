@@ -1,3 +1,11 @@
+/*
+ * Mobile "Plus" sheet (rendered by RoleNav): give it an opaque surface so the
+ * page underneath never shows through, whatever backdrop-filter support is.
+ */
+.shell :global(#nav-more) {
+  background-color: hsl(var(--ink));
+}
+
 @media print {
   .shell {
     display: block;

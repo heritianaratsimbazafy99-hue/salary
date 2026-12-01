@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
@@ -26,6 +27,7 @@ import { adjustLeaveBalance, createLeave, getLeaveBalances, listLeaves } from "@
 import { BALANCE_MOVEMENT_LABEL, CNAPS_STATUS_BADGE, CNAPS_STATUS_LABEL, EMPLOYEE_STATUS_BADGE, EMPLOYEE_STATUS_LABEL, HR_CNAPS_STATUSES } from "@/lib/hr/labels";
 import { listHrReferential } from "@/lib/hr/referential";
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Dossier collaborateur" };
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
 const revision = (form: FormData) => Number.parseInt(text(form, "revision"), 10) || null;
 async function done(employeeId: string, task: () => Promise<void>, success: string): Promise<AdminFormResult> {

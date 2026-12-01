@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Activity, BellRing, CheckCircle2, Clock, Mail, Radar, Send, ShieldCheck, Zap } from "lucide-react";
 import { AccessDenied } from "@/components/shell/AccessDenied";
@@ -11,6 +12,7 @@ import { AUTH_REQUIRED_ERROR_MESSAGE, FORBIDDEN_ERROR_MESSAGE } from "@/lib/admi
 import { sendMonitoringSmoke } from "./actions";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Opérations" };
 
 export default async function OperationsPage() {
   let actor;

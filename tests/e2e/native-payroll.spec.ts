@@ -50,8 +50,8 @@ for (const format of ["airtel", "huawei"] as const) {
         email: fixture.manager.email, password: fixture.password,
         targetPath: "/manager/imports", expectedPath: /\/manager\/imports$/,
       });
-      await page.getByLabel("Debut de periode").fill(fixture.periodStart);
-      await page.getByLabel("Fin de periode").fill(fixture.periodEnd);
+      await page.getByLabel("Début de période").fill(fixture.periodStart);
+      await page.getByLabel("Fin de période").fill(fixture.periodEnd);
       await page.getByLabel("Fichier Excel").setInputFiles({
         name: `synthetic-${format}.${format === "airtel" ? "xlsx" : "xls"}`,
         mimeType: format === "airtel" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/vnd.ms-excel",

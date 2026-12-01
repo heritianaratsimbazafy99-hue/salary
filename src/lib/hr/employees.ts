@@ -83,6 +83,23 @@ export async function listDirectory(query: DirectoryQuery = {}): Promise<{ entri
   return { entries, count: Number(entries[0]?.total_count ?? 0) };
 }
 
+/**
+ * First agency (in the given order) that has at least one payroll employee, so
+ * the directory does not open on an empty agency. Read through RLS; returns
+ * null when none of them has employees.
+ */
+export async function firstAgencyWithEmployees(agencyIds: string[]): Promise<string | null> {
+  await requireCanManageHrReferential();
+  const ids = agencyIds.filter((id) => uuid.safeParse(id).success).slice(0, 50);
+  if (!ids.length) return null;
+  const client = await createClient();
+  const counts = await Promise.all(ids.map(async (id) => {
+    const { count, error } = await client.from("employees").select("id", { count: "exact", head: true }).eq("agency_id", id);
+    return error ? 0 : count ?? 0;
+  }));
+  return ids[counts.findIndex((count) => count > 0)] ?? null;
+}
+
 /** Payroll employees of an agency that do not have an HR file yet (HR only, through RLS). */
 export async function countIncompleteFiles(agencyId: string): Promise<number> {
   await requireCanManageHrReferential();

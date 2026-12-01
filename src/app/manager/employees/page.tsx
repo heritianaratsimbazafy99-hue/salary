@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Contact, Search } from "lucide-react";
 import { EmployeeList } from "@/components/agency-employees/EmployeeList";
@@ -10,6 +11,7 @@ import { Input, fieldClass, labelClass } from "@/components/ui/Input";
 import { Panel } from "@/components/ui/Surface";
 import { listAgencyEmployees } from "@/lib/employees/agency-management";
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Salariés de mon agence" };
 export default async function AgencyEmployeesPage({ searchParams }: { searchParams?: Promise<{ q?: string; state?: string; page?: string }> }) {
   const actor = await getAgencyPageActor(); if (!actor) return <AccessDenied context="Salariés de l’agence" />;
   const params = await searchParams ?? {}; const directory = await listAgencyEmployees({ search: params.q, state: params.state, page: Number(params.page) || 1 });

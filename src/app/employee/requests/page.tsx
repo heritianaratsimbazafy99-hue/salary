@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { MessageSquarePlus, MessageSquareText, Send } from "lucide-react";
@@ -13,6 +14,7 @@ import { AUTH_REQUIRED_ERROR_MESSAGE, FORBIDDEN_ERROR_MESSAGE } from "@/lib/admi
 import { getOwnEmployeeFiles } from "@/lib/hr/employees";
 import { HR_REQUEST_CATEGORIES, REQUEST_CATEGORY_LABEL, createRequest, listRequests } from "@/lib/hr/requests";
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Mes demandes RH" };
 async function send(form: FormData): Promise<AdminFormResult> {
   "use server";
   const text = (name: string) => String(form.get(name) ?? "");

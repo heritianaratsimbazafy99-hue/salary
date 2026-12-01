@@ -17,5 +17,5 @@ export function AgencyInvitationButton({ employeeIds }: { employeeIds: string[] 
     } catch (error) { setMessage(error instanceof Error ? error.message : "Erreur réseau. Vous pouvez réessayer."); }
     finally { setBusy(false); }
   }
-  return <div className="grid gap-2"><p className="text-sm text-muted-foreground">Confirmez l’envoi aux {employeeIds.length} salarié(s) sélectionné(s) dont l’adresse affichée est correcte. Aucune fiche n’est requise.</p><Button type="button" disabled={busy || !employeeIds.length} onClick={send}>{busy ? "Envoi…" : "Confirmer et envoyer les invitations"}</Button>{message && <p role="status" className="text-sm">{message}</p>}</div>;
+  return <div className="grid gap-2"><p className="text-sm text-muted-foreground">{employeeIds.length === 1 ? "Vérifiez que l’adresse affichée est correcte, puis confirmez l’envoi de l’invitation à ce salarié." : `Vérifiez que les adresses affichées sont correctes, puis confirmez l’envoi aux ${employeeIds.length} salariés sélectionnés.`} Aucune fiche de paie n’est nécessaire.</p><Button type="button" disabled={busy || !employeeIds.length} onClick={send}>{busy ? "Envoi…" : employeeIds.length === 1 ? "Confirmer et envoyer l’invitation" : "Confirmer et envoyer les invitations"}</Button>{message && <p role="status" className="text-sm">{message}</p>}</div>;
 }

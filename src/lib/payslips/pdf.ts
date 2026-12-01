@@ -1,8 +1,10 @@
 import "server-only";
 
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
+import { formatDateTime, formatPeriod } from "@/components/ui/format";
 import type { EmployeePayslip } from "./employee";
 import { toPayslipDocumentModel } from "./document-model";
+import { PAY_ITEM_CATEGORY_LABEL } from "./labels";
 
 export class PdfExportError extends Error {}
 
@@ -65,8 +67,9 @@ export async function renderPayslipsPdf(payslips: EmployeePayslip[]): Promise<Ui
     write("Document interne - ne constitue pas un bulletin légal", 9);
     y -= 16;
     write(model.employeeName, 15, true);
-    write(`Période : ${model.periodStart} au ${model.periodEnd}`);
-    write(`Publication : ${model.publishedAt}`);
+    // Standard PDF fonts cannot encode "→", hence the plain " au " separator.
+    write(`Période : ${formatPeriod(model.periodStart, model.periodEnd, { separator: " au " })}`);
+    write(`Publiée le ${formatDateTime(model.publishedAt)}`);
     write("Montants en ariary (MGA)", 9);
     write(`Référence : ${model.id}`, 8);
     y -= 18;
@@ -77,7 +80,8 @@ export async function renderPayslipsPdf(payslips: EmployeePayslip[]): Promise<Ui
     write("Détail des rubriques", 13, true);
     if (!model.payItems.length) write("Aucune rubrique détaillée.");
     for (const item of model.payItems) {
-      write(`${item.label} (${item.category})`, 10, true);
+      const category = PAY_ITEM_CATEGORY_LABEL[item.category];
+      write(category && category !== item.label ? `${item.label} (${category})` : item.label, 10, true);
       write("amount" in item ? money(item.amount) : item.text);
       y -= 5;
     }
