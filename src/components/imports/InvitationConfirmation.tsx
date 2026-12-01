@@ -6,7 +6,7 @@ import type { InvitationCandidate } from "@/lib/employees/invitations";
 import { Button } from "@/components/ui/Button";
 import { Avatar } from "@/components/ui/Surface";
 
-export function InvitationConfirmation({ candidates }: { candidates: InvitationCandidate[] }) {
+export function InvitationConfirmation({ candidates }: { candidates: Array<InvitationCandidate & { departed?: boolean }> }) {
   const [page, setPage] = useState(0);
   const pageSize = 50;
   return <section className="grid gap-3" aria-label="Destinataires de la publication">
@@ -18,7 +18,7 @@ export function InvitationConfirmation({ candidates }: { candidates: InvitationC
     <ul className="max-h-72 divide-y divide-border overflow-y-auto rounded-2xl border border-border bg-surface-elevated">
       {candidates.slice(page * pageSize, (page + 1) * pageSize).map((candidate) => <li key={candidate.employeeId} className="flex min-w-0 items-center gap-3 break-words px-3 py-2.5 text-sm">
         <Avatar name={candidate.employeeName} size="sm" />
-        <span className="min-w-0 break-words"><span className="break-words font-medium">{candidate.employeeName}</span> · {candidate.employeeId}<span className="block break-all text-xs text-muted-foreground">{candidate.notificationMode === "MANUAL" ? "À informer manuellement" : candidate.email ?? "Sans email"}</span></span>
+        <span className="min-w-0 break-words"><span className="break-words font-medium">{candidate.employeeName}</span> · {candidate.employeeId}{candidate.departed ? <span className="ml-2 rounded-full bg-amber/20 px-2 py-0.5 text-xs font-semibold text-amber-foreground">Parti</span> : null}<span className="block break-all text-xs text-muted-foreground">{candidate.notificationMode === "MANUAL" ? "À informer manuellement" : candidate.email ?? "Sans email"}</span></span>
       </li>)}
     </ul>
     {candidates.length > pageSize ? <nav aria-label="Pages des destinataires" className="flex flex-wrap items-center gap-2">

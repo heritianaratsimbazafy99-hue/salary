@@ -13,6 +13,7 @@ vi.mock("next/navigation", () => ({
   }),
   redirect: managerImportsPageMocks.redirect,
   usePathname: () => "/manager/imports",
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
 }));
 
 vi.mock("@/lib/admin/auth", () => ({
@@ -248,6 +249,8 @@ function createManagerImportsClient(input: {
 
   return {
     errorsQuery,
+    // Publication review of a ready import: no departed employee, no other import.
+    rpc: vi.fn(async () => ({ data: { fingerprint: "a".repeat(32), recipients: [], departureApproval: { required: false, approved: false, approvedAt: null, approvedByName: null }, period: { publishedImportCount: 0, pendingImportCount: 0 } }, error: null })),
     from: vi.fn((table: string) => {
       if (table === "payroll_imports") {
         return input.importRecord ? importDetailQuery : importsQuery;
