@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { KeyRound } from "lucide-react";
@@ -9,6 +10,7 @@ import { requireCanManageHrReferential } from "@/lib/admin/auth";
 import { AUTH_REQUIRED_ERROR_MESSAGE, FORBIDDEN_ERROR_MESSAGE } from "@/lib/admin/permissions";
 import { listAssistedRecoveryRequests } from "@/lib/employees/assisted-access";
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Récupérations accompagnées" };
 export default async function AssistedRecoveryRequestsPage() {
   let actor;
   try { actor = await requireCanManageHrReferential(); } catch (error) {

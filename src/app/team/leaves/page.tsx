@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -14,6 +15,7 @@ import { getCurrentActor } from "@/lib/admin/auth";
 import { AUTH_REQUIRED_ERROR_MESSAGE, FORBIDDEN_ERROR_MESSAGE } from "@/lib/admin/permissions";
 import { listLeaves } from "@/lib/hr/leaves";
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Congés de l’équipe" };
 async function decide(form: FormData): Promise<AdminFormResult> {
   "use server";
   const result = await runDecision(form);

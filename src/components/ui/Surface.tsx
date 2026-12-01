@@ -112,7 +112,7 @@ export function StatCard({
         <IconTile icon={icon} tone={tone} className="size-8 rounded-lg sm:size-10 sm:rounded-xl" />
         {children}
       </div>
-      <p className="mt-3 text-[0.65rem] font-semibold uppercase leading-4 tracking-wide text-muted-foreground sm:mt-4 sm:text-xs">{label}</p>
+      <p className="mt-3 text-xs font-semibold uppercase leading-4 tracking-wide text-muted-foreground sm:mt-4">{label}</p>
       <p
         className={cx(
           "mt-1 font-display text-xl font-bold tabular-nums tracking-tight sm:text-2xl",

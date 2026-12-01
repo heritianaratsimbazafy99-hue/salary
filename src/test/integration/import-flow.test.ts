@@ -99,9 +99,16 @@ function createSupabaseClient(options: {
   };
 }
 
+/** Tables whose next inserts fail, to exercise the persistence error path. */
+const failingInserts = new Set<keyof ImportTestDb>();
+
 function createTableQuery(db: ImportTestDb, table: keyof ImportTestDb) {
   return {
     insert(payload: ImportTableRow | ImportTableRow[]) {
+      if (failingInserts.has(table)) {
+        const failed = Promise.resolve({ data: null, error: { code: "57014", message: "statement timeout" } });
+        return { then: failed.then.bind(failed), catch: failed.catch.bind(failed), finally: failed.finally.bind(failed) };
+      }
       const payloadRows = Array.isArray(payload) ? payload : [payload];
       const insertedRows = payloadRows.map((row, index) => ({
         ...row,
@@ -114,6 +121,14 @@ function createTableQuery(db: ImportTestDb, table: keyof ImportTestDb) {
     },
     select() {
       return createSelectQuery(db[table]);
+    },
+    update(patch: ImportTableRow) {
+      return {
+        eq: async (column: string, value: unknown) => {
+          db[table].filter((row) => row[column] === value).forEach((row) => Object.assign(row, patch));
+          return { data: null, error: null };
+        },
+      };
     },
   };
 }
@@ -275,6 +290,52 @@ describe("POST /api/imports", () => {
     supabaseMocks.createClient.mockReset();
     supabaseAdminMocks.createAdminClient.mockReset();
     auditMocks.recordAuditEvent.mockReset();
+    failingInserts.clear();
+  });
+
+  it("answers validation errors in French", async () => {
+    createAuthorizedImportClient();
+    const formData = new FormData();
+    formData.set("agencyId", AGENCY_ID);
+    formData.set("file", await createPayrollFile([validPayrollRow]));
+    formData.set("periodEnd", "2026-06-30");
+    formData.set("periodStart", "");
+
+    const missingPeriod = await POST(createImportRequest(formData));
+    await expect(missingPeriod.json()).resolves.toMatchObject({
+      error: { code: "VALIDATION_ERROR", message: "Indiquez l’agence ainsi que les dates de début et de fin de période." },
+    });
+
+    formData.set("periodStart", "2026-07-01");
+    const invertedPeriod = await POST(createImportRequest(formData));
+    await expect(invertedPeriod.json()).resolves.toMatchObject({ error: { message: expect.stringMatching(/^Période invalide/) } });
+
+    const noLength = await POST(createImportRequest(formData, new Headers({ "content-type": "multipart/form-data; boundary=x" })));
+    await expect(noLength.json()).resolves.toMatchObject({ error: { message: expect.stringMatching(/4 Mo/) } });
+  });
+
+  it("marks the import header FAILED and answers in French when its rows cannot be saved", async () => {
+    const { db } = createAuthorizedImportClient();
+    db.employees.push({
+      agency_id: AGENCY_ID, employee_id: "EMP-001", email: "employee@example.com",
+      is_active: true, requested_access_mode: "EMAIL_LINK", notification_mode: "EMAIL",
+    });
+    failingInserts.add("payroll_import_rows");
+    const formData = new FormData();
+    appendRequiredImportFields(formData, await createPayrollFile([validPayrollRow]));
+
+    const response = await POST(createImportRequest(formData));
+
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toMatchObject({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Les lignes de paie n’ont pas pu être enregistrées. L’import a été marqué en échec : importez à nouveau le fichier.",
+        details: { reason: "IMPORT_PERSISTENCE_FAILED", importId: "00000000-0000-0000-0000-100000000001" },
+      },
+    });
+    expect(db.payroll_imports).toHaveLength(1);
+    expect(db.payroll_imports[0]).toMatchObject({ status: "FAILED" });
   });
 
   it("returns 401 and UNAUTHORIZED for unauthenticated requests", async () => {

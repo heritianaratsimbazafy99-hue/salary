@@ -47,15 +47,15 @@ test("new employee activates from delivered invitation, reads payslip and signs 
       password: fixture.password,
       targetPath: "/manager/imports",
     });
-    await page.getByLabel("Debut de periode").fill(fixture.periodStart);
-    await page.getByLabel("Fin de periode").fill(fixture.periodEnd);
+    await page.getByLabel("Début de période").fill(fixture.periodStart);
+    await page.getByLabel("Fin de période").fill(fixture.periodEnd);
     await page.getByLabel("Fichier Excel").setInputFiles(workbookPath);
     await page.getByRole("button", { name: "Importer", exact: true }).click();
     await page.waitForURL(/\/manager\/imports\/[0-9a-f-]+$/);
     const importPath = new URL(page.url()).pathname;
-    await page.getByLabel("Categorie").selectOption("BENEFIT");
-    await page.getByRole("button", { name: "Enregistrer les mappings" }).click();
-    await expect(page.getByRole("heading", { name: "Mapping des colonnes" })).toHaveCount(0);
+    await page.getByLabel("Catégorie").selectOption("BENEFIT");
+    await page.getByRole("button", { name: "Enregistrer le classement des colonnes" }).click();
+    await expect(page.getByRole("heading", { name: "Classement des colonnes" })).toHaveCount(0);
     await page.getByRole("button", { name: "Publier", exact: true }).click();
     const publicationReview = page.getByRole("dialog", { name: "Vérifier avant publication" });
     await expect(publicationReview.getByText(fixture.employeeEmail, { exact: true })).toBeVisible();
@@ -66,7 +66,7 @@ test("new employee activates from delivered invitation, reads payslip and signs 
     { timeout: 15_000 });
     await publicationReview.getByRole("button", { name: "Confirmer la publication", exact: true }).click();
     expect((await publicationResponse).status()).toBe(200);
-    await expect(page.locator('[aria-current="step"]').filter({ hasText: "Publication" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("status").filter({ hasText: "Publication terminée" })).toBeVisible({ timeout: 15_000 });
 
     // The link is taken from the actual rendered Resend message, never from a DB hash or admin-generated link.
     let invitationLink = await readInvitationEmail(request, fixture.employeeEmail);
@@ -164,7 +164,7 @@ test("new employee activates from delivered invitation, reads payslip and signs 
     await expect(page.getByRole("heading", { name: "Mes fiches de paie" })).toBeVisible();
     await expect(page.getByText("Rina Salary")).toBeVisible();
     await expect(page.getByText("cafeteria")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Télécharger CSV" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Exporter l'historique (tableur)" })).toBeVisible();
     const exported = await request.get(appUrl("/api/employee/payslips/export"));
     expect(exported.status()).toBe(200);
     expect(await exported.text()).toContain("Rina Salary");

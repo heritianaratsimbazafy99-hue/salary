@@ -32,6 +32,7 @@ describe("RoleNav", () => {
       { href: "/hr/requests", label: "Demandes RH" },
       { href: "/hr/agency-requests", label: "Demandes des agences" },
       { href: "/hr/employees/access-requests", label: "Récupérations d’accès" },
+      { href: "/hr/payroll-validations", label: "Validations de paie" },
       { href: "/hr/analytics", label: "Analyses" },
       { href: "/hr/exports", label: "Exports" },
     ];

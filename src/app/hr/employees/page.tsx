@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { isAssistedEmployeeCreationEnabled } from "@/lib/employees/agency-management";
 import { EmployeeAccessFields } from "@/components/employees/EmployeeAccessFields";
 import { revalidatePath } from "next/cache";
@@ -15,10 +16,11 @@ import { AdminForm, type AdminFormResult } from "@/lib/admin/AdminForm";
 import { listAgencies } from "@/lib/admin/agencies";
 import { requireCanManageHrReferential } from "@/lib/admin/auth";
 import { AUTH_REQUIRED_ERROR_MESSAGE, FORBIDDEN_ERROR_MESSAGE } from "@/lib/admin/permissions";
-import { countIncompleteFiles, createEmployee, listDirectory, listManagerOptions } from "@/lib/hr/employees";
+import { countIncompleteFiles, createEmployee, firstAgencyWithEmployees, listDirectory, listManagerOptions } from "@/lib/hr/employees";
 import { EMPLOYEE_STATUS_LABEL, HR_EMPLOYEE_STATUSES } from "@/lib/hr/labels";
 import { listHrReferential } from "@/lib/hr/referential";
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Collaborateurs" };
 type Params = { agencyId?: string; q?: string; siteId?: string; status?: string; page?: string };
 async function create(form: FormData): Promise<AdminFormResult> {
   "use server";
@@ -39,7 +41,10 @@ export default async function EmployeesPage({ searchParams }: { searchParams?: P
   }
   const params = await searchParams ?? {};
   const agencies = await listAgencies();
-  const agency = agencies.find((a) => a.id === params.agencyId) ?? agencies.find((a) => a.is_active) ?? agencies[0];
+  const requested = agencies.find((a) => a.id === params.agencyId);
+  // Without an explicit choice, open the first active agency that has employees rather than an empty one.
+  const defaultId = requested ? null : await firstAgencyWithEmployees(agencies.filter((a) => a.is_active).map((a) => a.id));
+  const agency = requested ?? agencies.find((a) => a.id === defaultId) ?? agencies.find((a) => a.is_active) ?? agencies[0];
   if (!agency) return <AppShell role={actor.role}><EmptyState icon={Users} title="Aucune agence enregistrée." description="Créez d’abord une agence." /></AppShell>;
   const assistedEnabled = await isAssistedEmployeeCreationEnabled(actor.id, agency.id);
   const page = Math.min(10000, Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1));

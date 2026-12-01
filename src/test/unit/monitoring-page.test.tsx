@@ -23,7 +23,7 @@ describe("operations page", () => {
   it.each(["employee", "agency_manager", "hr_central"])("does not expose a test action to %s", async (role) => {
     mocks.getCurrentActor.mockResolvedValue({ id: "profile", role });
     render(await OperationsPage());
-    expect(screen.getByRole("heading", { name: "Acces refuse" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Accès refusé" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Envoyer un test Sentry" })).toBeNull();
   });
 

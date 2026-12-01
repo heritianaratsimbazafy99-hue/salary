@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Building2, Layers, MapPin, Network, Plus, Save, UsersRound } from "lucide-react";
@@ -13,6 +14,7 @@ import { requireCanManageHrReferential } from "@/lib/admin/auth";
 import { AUTH_REQUIRED_ERROR_MESSAGE, FORBIDDEN_ERROR_MESSAGE } from "@/lib/admin/permissions";
 import { listHrReferential, saveHrDepartment, saveHrSite, saveHrTeam, type HrSite } from "@/lib/hr/referential";
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Organisation" };
 const text = (form: FormData, name: string) => String(form.get(name) || "");
 const revision = (form: FormData) => Number.parseInt(text(form, "revision"), 10) || undefined;
 async function run(task: () => Promise<void>, success: string): Promise<AdminFormResult> {

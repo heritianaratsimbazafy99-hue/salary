@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { KeyRound } from "lucide-react";
@@ -10,6 +11,7 @@ import { buttonClasses } from "@/components/ui/Button";
 import { getAgencyEmployee } from "@/lib/employees/agency-management";
 import { assistedEnrollmentEnabled, getAssistedAccessStatus, listAssistedRecoveryRequests } from "@/lib/employees/assisted-access";
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Accès accompagné du salarié" };
 export default async function AgencyAccessPage({ params }: { params: Promise<{ employeeId: string }> }) {
   const actor = await getAgencyPageActor(); if (!actor) return <AccessDenied context="Accès accompagné" />;
   const { employeeId } = await params; const employee = await getAgencyEmployee(employeeId); if (!employee) notFound();

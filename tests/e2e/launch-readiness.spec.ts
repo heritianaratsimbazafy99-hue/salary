@@ -81,9 +81,9 @@ test("launch: corrected and reimported months remain isolated, downloadable and 
       email: fixture.employeeEmail, password: fixture.password,
       expectedPath: /\/employee\/payslips$/, targetPath: "/employee/payslips",
     });
-    await expect(page.getByRole("link", { name: /2026-07-01 - 2026-07-31/ })).toHaveAttribute("aria-current", "page");
-    await page.getByRole("link", { name: /2026-06-01 - 2026-06-30/ }).click();
-    await expect(page.getByRole("link", { name: /2026-06-01 - 2026-06-30/ })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("link", { name: /juillet 2026/ })).toHaveAttribute("aria-current", "page");
+    await page.getByRole("link", { name: /juin 2026/ }).click();
+    await expect(page.getByRole("link", { name: /juin 2026/ })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("link", { name: "Télécharger PDF" })).toHaveAttribute("href", `/api/employee/payslips/${replacement!.payslip_id}/pdf`);
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("link", { name: "Télécharger PDF" }).click();
@@ -92,7 +92,7 @@ test("launch: corrected and reimported months remain isolated, downloadable and 
     const pdfPath = await downloaded.path();
     expect((await fs.readFile(pdfPath!)).subarray(0, 5).toString()).toBe("%PDF-");
     await page.emulateMedia({ media: "print" });
-    await expect(page.getByRole("article", { name: "Fiche de paie 2026-06-01 - 2026-06-30" })).toBeVisible();
+    await expect(page.getByRole("article", { name: "Fiche de paie juin 2026" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Historique publié" })).not.toBeVisible();
     await expect(page.getByRole("link", { name: "Télécharger PDF" })).not.toBeVisible();
     await expect(page.getByRole("button", { name: "Imprimer", exact: true })).not.toBeVisible();
@@ -125,10 +125,10 @@ test("launch: preview and publication review include the last of 101 recipients"
   try {
     await signInManager(page, fixture);
     const importId = await uploadWorkbook(page, testInfo, fixture, june, recipients);
-    await expect(page.getByRole("table", { name: "Apercu des fiches de paie importees" }).getByText(recipients[100].name, { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("table", { name: "Aperçu des fiches de paie importées" }).getByText(recipients[100].name, { exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Suivant", exact: true }).click();
     await page.getByRole("button", { name: "Suivant", exact: true }).click();
-    await expect(page.getByRole("table", { name: "Apercu des fiches de paie importees" }).getByText(recipients[100].name, { exact: true })).toBeVisible();
+    await expect(page.getByRole("table", { name: "Aperçu des fiches de paie importées" }).getByText(recipients[100].name, { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Publier", exact: true }).click();
     await expect(page.getByRole("button", { name: "Confirmer la publication", exact: true })).toBeDisabled();
     const review = page.getByRole("region", { name: "Destinataires de la publication" });
@@ -237,6 +237,7 @@ test("launch: HR exports and access changes apply immediately to open manager an
     await expect.poll(() => hrPage.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     const employeeAccess = hrPage.getByRole("form", { name: "Accès de Recette 0001", exact: true });
     await employeeAccess.getByRole("button", { name: "Désactiver l’accès", exact: true }).click();
+    await employeeAccess.getByRole("button", { name: "Confirmer la désactivation", exact: true }).click();
     await expect(employeeAccess.getByRole("button", { name: "Réactiver l’accès", exact: true })).toBeVisible();
     expect((await employeePage.request.get(appUrl(pdfUrl!))).status()).toBe(403);
     await employeeAccess.getByRole("button", { name: "Réactiver l’accès", exact: true }).click();
@@ -317,8 +318,8 @@ async function uploadWorkbook(page: Page, testInfo: TestInfo, fixture: PayrollE2
   await fs.mkdir(path.dirname(filename), { recursive: true });
   await workbook.xlsx.writeFile(filename);
   await page.goto(appUrl("/manager/imports"));
-  await page.getByLabel("Debut de periode").fill(period.periodStart);
-  await page.getByLabel("Fin de periode").fill(period.periodEnd);
+  await page.getByLabel("Début de période").fill(period.periodStart);
+  await page.getByLabel("Fin de période").fill(period.periodEnd);
   await page.getByLabel("Fichier Excel").setInputFiles(filename);
   const uploadResponse = page.waitForResponse((response) => response.url().endsWith("/api/imports") && response.request().method() === "POST", { timeout: 45_000 });
   await page.getByRole("button", { name: "Importer", exact: true }).click();

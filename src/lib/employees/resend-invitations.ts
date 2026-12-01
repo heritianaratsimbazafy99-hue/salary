@@ -25,8 +25,9 @@ export async function resendImportInvitations(input: {
     requestedAgencyId: input.actor.agencyId,
   });
   const { data: payrollImport, error: importError } = await input.readSupabase.from("payroll_imports")
-    .select("agency_id,status").eq("id", input.importId).single();
+    .select("agency_id,status,period_start").eq("id", input.importId).single();
   if (importError || !payrollImport) throw new InvitationImportNotFoundError();
+  const periodStart = typeof payrollImport.period_start === "string" ? payrollImport.period_start : undefined;
   assertCanManagePayrollForAgency({
     role: input.actor.role,
     actorAgencyId: input.actor.agencyId,
@@ -51,13 +52,25 @@ export async function resendImportInvitations(input: {
   }
 
   const result = { agencyId, sent: 0, failed: 0, skipped: 0, unconfirmed: 0, rollbackFailed: 0 };
-  type PreparedInvitation = { email: string; fullName: string; invitation: Awaited<ReturnType<typeof upsertPendingEmployeeInvitation>> };
+  type PreparedInvitation = {
+    email: string; fullName: string; hasEarlierPayslips?: boolean;
+    invitation: Awaited<ReturnType<typeof upsertPendingEmployeeInvitation>>;
+  };
+  // Invitation wording: "première fiche" only when no earlier period is published.
+  async function hasEarlierPayslips(employeeUuid: unknown): Promise<boolean | undefined> {
+    if (typeof employeeUuid !== "string" || !periodStart) return undefined;
+    try {
+      const { data, error } = await admin.from("payslips").select("id")
+        .eq("agency_id", agencyId).eq("employee_id", employeeUuid).lt("period_start", periodStart).limit(1);
+      return error ? undefined : (data ?? []).length > 0;
+    } catch { return undefined; }
+  }
   type Preparation = { prepared: PreparedInvitation } | { state: "failed" | "skipped" };
   async function prepare(employeeId: string): Promise<Preparation> {
     try {
       // Use the current employee identity, never addresses from an older import.
       const { data: employee, error } = await admin.from("employees")
-        .select("employee_id,email,full_name,profile_id,is_active,requested_access_mode,notification_mode,employee_employment_lifecycle(state)")
+        .select("id,employee_id,email,full_name,profile_id,is_active,requested_access_mode,notification_mode,employee_employment_lifecycle(state)")
         .eq("agency_id", agencyId).eq("employee_id", employeeId).maybeSingle();
       if (error) return { state: "failed" };
       if (employee?.requested_access_mode === "ASSISTED_PASSWORD" || employee?.notification_mode === "MANUAL" || !employee || employee.profile_id || employee.is_active !== true) return { state: "skipped" };
@@ -75,7 +88,7 @@ export async function resendImportInvitations(input: {
         invitedBy: input.actor.id,
         cooldownMs: RESEND_COOLDOWN_MS,
       });
-      return { prepared: { email: employee.email, fullName: employee.full_name, invitation } };
+      return { prepared: { email: employee.email, fullName: employee.full_name, hasEarlierPayslips: await hasEarlierPayslips(employee.id), invitation } };
     } catch (error) {
       return { state: error instanceof InvitationCooldownError ? "skipped" : "failed" };
     }
@@ -90,7 +103,10 @@ export async function resendImportInvitations(input: {
       else result[item.state] += 1;
     }
   }
-  const messages = prepared.map(({ email, fullName, invitation }) => ({ to: email, employeeName: fullName, invitationToken: invitation.token }));
+  const messages = prepared.map(({ email, fullName, hasEarlierPayslips: earlier, invitation }) => ({
+    to: email, employeeName: fullName, invitationToken: invitation.token, periodStart,
+    ...(earlier === undefined ? {} : { hasEarlierPayslips: earlier }),
+  }));
   const responses = input.sendEmail
     ? await Promise.all(messages.map(async (message) => {
       try { return await input.sendEmail!(message); }

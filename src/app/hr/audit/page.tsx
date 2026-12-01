@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Activity, BarChart3, CalendarDays, ScrollText, Users } from "lucide-react";
@@ -18,6 +19,7 @@ import { loadRecentAuditLogs, type AuditDomain } from "@/lib/audit/queries";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Journal d’audit" };
 
 export default async function AuditPage({ searchParams }: { searchParams?: Promise<{ domain?: string }> }) {
   let actor: Awaited<ReturnType<typeof requireCanReadPayrollAnalytics>>;

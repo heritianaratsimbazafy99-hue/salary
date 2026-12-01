@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { formatPeriod } from "../../src/components/ui/format";
 import { PDFDocument } from "pdf-lib";
 import * as XLSX from "xlsx";
 import {
@@ -50,8 +51,8 @@ for (const format of ["airtel", "huawei"] as const) {
         email: fixture.manager.email, password: fixture.password,
         targetPath: "/manager/imports", expectedPath: /\/manager\/imports$/,
       });
-      await page.getByLabel("Debut de periode").fill(fixture.periodStart);
-      await page.getByLabel("Fin de periode").fill(fixture.periodEnd);
+      await page.getByLabel("Début de période").fill(fixture.periodStart);
+      await page.getByLabel("Fin de période").fill(fixture.periodEnd);
       await page.getByLabel("Fichier Excel").setInputFiles({
         name: `synthetic-${format}.${format === "airtel" ? "xlsx" : "xls"}`,
         mimeType: format === "airtel" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/vnd.ms-excel",
@@ -61,7 +62,7 @@ for (const format of ["airtel", "huawei"] as const) {
       await page.waitForURL(/\/manager\/imports\/[0-9a-f-]+$/);
       const importId = page.url().split("/").at(-1)!;
       await expect(page.getByLabel("100 % des lignes sont valides.")).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Mapping des colonnes" })).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Classement des colonnes" })).toHaveCount(0);
       const imported = await fixture.admin.from("payroll_import_rows").select("employee_id,employee_email").eq("import_id", importId);
       expect(imported.error).toBeNull();
       expect(imported.data).toEqual([{ employee_id: employeeId, employee_email: fixture.employeeEmail }]);
@@ -89,7 +90,7 @@ for (const format of ["airtel", "huawei"] as const) {
         targetPath: "/employee/payslips", expectedPath: /\/employee\/payslips$/,
       });
       await expect(page.getByRole("heading", { name: "Mes fiches de paie" })).toBeVisible();
-      const payslip = page.getByRole("article", { name: `Fiche de paie ${fixture.periodStart} - ${fixture.periodEnd}` });
+      const payslip = page.getByRole("article", { name: `Fiche de paie ${formatPeriod(fixture.periodStart, fixture.periodEnd)}` });
       await expect(payslip.getByRole("heading", { name: employeeName })).toBeVisible();
       const formattedNet = new Intl.NumberFormat("fr-MG", { style: "currency", currency: "MGA", maximumFractionDigits: 0 }).format(net);
       await expect(payslip.getByText(formattedNet, { exact: true })).toBeVisible();

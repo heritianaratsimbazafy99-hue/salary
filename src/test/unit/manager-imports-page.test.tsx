@@ -13,6 +13,7 @@ vi.mock("next/navigation", () => ({
   }),
   redirect: managerImportsPageMocks.redirect,
   usePathname: () => "/manager/imports",
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
 }));
 
 vi.mock("@/lib/admin/auth", () => ({
@@ -63,7 +64,7 @@ describe("ManagerImportsPage", () => {
 
     render(await ManagerImportsPage());
 
-    expect(screen.getByRole("heading", { name: "Acces refuse" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Accès refusé" })).toBeTruthy();
     expect(managerImportsPageMocks.createClient).not.toHaveBeenCalled();
   });
 
@@ -103,7 +104,7 @@ describe("ManagerImportsPage", () => {
     expect(agencyInput?.value).toBe(AGENCY_ID);
     expect(fileInput?.accept).toBe(".xlsx,.xls");
     expect(screen.getByRole("heading", { name: "Imports de paie" })).toBeTruthy();
-    expect(screen.getByText(/paie-juin\.xlsx/)).toBeTruthy();
+    expect(screen.getAllByText(/paie-juin\.xlsx/).length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: /Ouvrir/ }).getAttribute("href")).toBe(
       `/manager/imports/${IMPORT_ID}`,
     );
@@ -177,7 +178,7 @@ describe("ManagerImportDetailPage", () => {
     expect(client.rowsQuery.eq).toHaveBeenCalledWith("import_id", IMPORT_ID);
     expect(client.rowsQuery.eq).toHaveBeenCalledWith("agency_id", AGENCY_ID);
     expect(screen.getByRole("heading", { name: "Rapport d'import" })).toBeTruthy();
-    expect(screen.getByText(/paie-juin\.xlsx/)).toBeTruthy();
+    expect(screen.getAllByText(/paie-juin\.xlsx/).length).toBeGreaterThan(0);
     expect(screen.getByText("Montant brut invalide")).toBeTruthy();
     expect(screen.getByText("Rina Salary")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Publier" })).toBeTruthy();
@@ -226,9 +227,9 @@ describe("ManagerImportDetailPage", () => {
 
     render(await ManagerImportDetailPage({ params: Promise.resolve({ importId: IMPORT_ID }) }));
 
-    expect(screen.getByRole("heading", { name: "Mapping des colonnes" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Classement des colonnes" })).toBeTruthy();
     expect(screen.getByText("cafeteria")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Enregistrer les mappings" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Enregistrer le classement des colonnes" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Publier" })).toBeNull();
   });
 });
@@ -248,6 +249,8 @@ function createManagerImportsClient(input: {
 
   return {
     errorsQuery,
+    // Publication review of a ready import: no departed employee, no other import.
+    rpc: vi.fn(async () => ({ data: { fingerprint: "a".repeat(32), recipients: [], departureApproval: { required: false, approved: false, approvedAt: null, approvedByName: null }, period: { publishedImportCount: 0, pendingImportCount: 0 } }, error: null })),
     from: vi.fn((table: string) => {
       if (table === "payroll_imports") {
         return input.importRecord ? importDetailQuery : importsQuery;

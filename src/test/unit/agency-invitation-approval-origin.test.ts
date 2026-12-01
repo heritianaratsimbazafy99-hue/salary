@@ -4,6 +4,7 @@ vi.mock("@/lib/env.public", () => ({ getPublicSupabaseConfig: () => ({ appUrl: "
 vi.mock("@/lib/admin/auth", () => ({ getCurrentActor: mocks.actor, getCurrentAgencyScopedActor: mocks.manager }));
 vi.mock("@/lib/employees/agency-invitations", () => ({ requestAgencyInvitations: mocks.invite }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc: mocks.rpc }) }));
+vi.mock("@/lib/audit/server", () => ({ recordAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 import { POST as invite } from "@/app/api/manager/employees/invitations/route";
 import { POST as approve } from "@/app/api/hr/imports/[importId]/departure-approval/route";
 const id = "00000000-0000-4000-8000-000000000001";

@@ -32,7 +32,7 @@ test("HR organises sites, super admin scopes a client who sees only its site unt
 
     // HR manages HR data, not accounts.
     await page.goto(appUrl("/hr/access"));
-    await expect(page.getByRole("heading", { name: "Acces refuse" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Accès refusé" })).toBeVisible();
 
     await signInAsE2EUser(page, { email: fixture.superAdmin.email, password: fixture.password, targetPath: "/hr/access", expectedPath: /\/hr\/access$/ });
     const newAccess = page.getByRole("form", { name: "Nouvel accès RH" });
@@ -51,7 +51,7 @@ test("HR organises sites, super admin scopes a client who sees only its site unt
     await expect(page.getByRole("link", { name: "Organisation" })).toHaveCount(0);
     for (const path of ["/hr/organisation", "/hr/access", "/team", "/employee/payslips"]) {
       await page.goto(appUrl(path));
-      await expect(page.getByRole("heading", { name: "Acces refuse" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Accès refusé" })).toBeVisible();
     }
 
     // Revocation applies to the client's existing session.
@@ -62,7 +62,7 @@ test("HR organises sites, super admin scopes a client who sees only its site unt
     await page.context().clearCookies();
     await page.context().addCookies(clientCookies);
     await page.goto(appUrl("/client"));
-    await expect(page.getByRole("heading", { name: "Acces refuse" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Accès refusé" })).toBeVisible();
     await expect(page.getByText(`Tour E2E (${code})`)).toHaveCount(0);
   } finally {
     await fixture.cleanup();

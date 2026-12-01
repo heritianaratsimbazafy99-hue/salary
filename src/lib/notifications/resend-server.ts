@@ -18,6 +18,10 @@ export type SendPayslipPublishedEmailInput = {
   employeeName: string;
   invitationToken?: string;
   idempotencyKey?: string;
+  /** First day of the pay period (YYYY-MM-DD), shown as "novembre 2026". */
+  periodStart?: string;
+  /** Invitation wording: false only when this is the employee's first payslip. */
+  hasEarlierPayslips?: boolean;
 };
 export type EmailDeliveryResult = {
   data: { id: string } | null;
@@ -35,6 +39,8 @@ function publishedMessage(input: SendPayslipPublishedEmailInput) {
     ...buildPayslipPublishedEmail({
       employeeName: input.employeeName,
       invitationToken: input.invitationToken,
+      periodStart: input.periodStart,
+      hasEarlierPayslips: input.hasEarlierPayslips,
       appUrl: publicEnv.NEXT_PUBLIC_APP_URL ?? DEFAULT_APP_URL,
     }),
   };
@@ -65,7 +71,17 @@ export async function sendEmployeeActivationEmail(input: { to: string; confirmat
   return sendWithRetry(() => resend.emails.send(message, requestOptions(idempotencyKey)));
 }
 
-/** Each recipient gets their own private message. Strict batches preserve ID order. */
+/**
+ * Each recipient gets their own private message. Strict batches preserve ID order.
+ *
+ * Resend idempotency keys apply to a whole batch request, never to one message
+ * inside it, so the batch key is derived from every message and its per-recipient
+ * key. Retrying a single notification must therefore go through
+ * `sendPayslipPublishedEmail` (one recipient, its own key): a retry can never
+ * replay a batch and resend the other recipients of the original lot. Duplicate
+ * protection for notifications already handed to the provider is enforced by the
+ * caller's journal (see `EMAIL_SEND_IN_PROGRESS` in lib/payroll/publish.ts).
+ */
 export async function sendPayslipPublishedEmails(inputs: SendPayslipPublishedEmailInput[]): Promise<EmailDeliveryResult[]> {
   if (!inputs.length) return [];
   const resend = client();
@@ -119,6 +135,10 @@ async function sendWithRetry<T extends ProviderResponse>(send: () => Promise<T>)
     }
     if (!result.error) return result;
     const { name, statusCode } = result.error;
+    // The key was already used with a different payload (for example an
+    // invitation replaced by a plain notification): an earlier request may have
+    // been delivered, so this is uncertain, never a definite failure to retry.
+    if (name === "invalid_idempotent_request") throw new EmailDeliveryError(true);
     const quota = name === "daily_quota_exceeded" || name === "monthly_quota_exceeded";
     const ambiguous = statusCode === null || (typeof statusCode === "number" && statusCode >= 500);
     unconfirmed ||= ambiguous;

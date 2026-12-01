@@ -7,15 +7,15 @@ test("manager recovers failed email for an activated employee without resending 
   try {
     const workbook = await createPayrollWorkbook(testInfo, { employeeEmail: fixture.employeeEmail, periodStart: fixture.periodStart, periodEnd: fixture.periodEnd, suffix: fixture.suffix });
     await signInAsE2EUser(page, { email: fixture.manager.email, password: fixture.password, expectedPath: /\/manager\/imports$/, targetPath: "/manager/imports" });
-    await page.getByLabel("Debut de periode").fill(fixture.periodStart);
-    await page.getByLabel("Fin de periode").fill(fixture.periodEnd);
+    await page.getByLabel("Début de période").fill(fixture.periodStart);
+    await page.getByLabel("Fin de période").fill(fixture.periodEnd);
     await page.getByLabel("Fichier Excel").setInputFiles(workbook);
     await page.getByRole("button", { name: "Importer", exact: true }).click();
     await page.waitForURL(/\/manager\/imports\/[0-9a-f-]+$/);
     const importId = new URL(page.url()).pathname.split("/").at(-1)!;
-    await page.getByLabel("Categorie").selectOption("BENEFIT");
-    await page.getByRole("button", { name: "Enregistrer les mappings" }).click();
-    await expect(page.getByRole("heading", { name: "Mapping des colonnes" })).toHaveCount(0);
+    await page.getByLabel("Catégorie").selectOption("BENEFIT");
+    await page.getByRole("button", { name: "Enregistrer le classement des colonnes" }).click();
+    await expect(page.getByRole("heading", { name: "Classement des colonnes" })).toHaveCount(0);
     await page.getByRole("button", { name: "Publier", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Vérifier avant publication" });
     await dialog.getByRole("checkbox").check();

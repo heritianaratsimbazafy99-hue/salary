@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { AppShell } from "@/components/shell/AppShell";
 import { listOwnEmailChanges } from "@/lib/employees/identity-change";
 import { EmailChangeForm } from "./EmailChangeForm";
+export const metadata: Metadata = { title: "Vérifier mon nouvel email" };
+
 export default async function EmailChangePage() {
   let entries;
   try { entries = await listOwnEmailChanges(); }

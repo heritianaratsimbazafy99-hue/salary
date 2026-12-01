@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { BriefcaseBusiness, CalendarRange, FileText, FolderLock, IdCard, Lock, ShieldCheck } from "lucide-react";
@@ -15,6 +16,7 @@ import { ASSIGNMENT_STATUS_BADGE, ASSIGNMENT_STATUS_LABEL, listAssignments } fro
 import { getOwnEmployeeFiles } from "@/lib/hr/employees";
 import { CNAPS_STATUS_BADGE, CNAPS_STATUS_LABEL, CONTRACT_TYPE_LABEL, EMPLOYEE_STATUS_BADGE, EMPLOYEE_STATUS_LABEL } from "@/lib/hr/labels";
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Mon dossier" };
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
   return <div className="min-w-0 [overflow-wrap:anywhere]"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-medium">{value || "—"}</dd></div>;
 }

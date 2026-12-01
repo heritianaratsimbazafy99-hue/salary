@@ -6,6 +6,7 @@ import { ArrowRight, CheckCircle2, Columns3, Loader2, Save } from "lucide-react"
 
 import { Button } from "@/components/ui/Button";
 import { fieldClass } from "@/components/ui/Input";
+import { fetchApi } from "@/lib/http/read-api-response";
 import { PAY_ITEM_CATEGORIES } from "@/lib/payroll/schema";
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -30,56 +31,60 @@ export function ColumnMappingForm({ importId, unknownColumns }: Props) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasError, setHasError] = useState(false);
 
+  /** Sends the mappings; an empty list finalises an import whose columns are all known already. */
+  async function submitMappings(mappings: { displayLabel: string; sourceColumn: string; targetCategory: string }[]) {
+    setIsSubmitting(true);
+    setMessage(null);
+    setHasError(false);
+
+    const result = await fetchApi(`/api/imports/${importId}/mappings`, {
+      body: JSON.stringify({ mappings }),
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    });
+
+    // A conflict means the import already left the mapping step: show its current state.
+    if (result.ok || result.status === 409) {
+      window.location.assign(`/manager/imports/${importId}`);
+      return;
+    }
+
+    setHasError(true);
+    setMessage(result.message);
+    setIsSubmitting(false);
+  }
+
   if (unknownColumns.length === 0) {
     return (
-      <p className="flex items-center gap-2 rounded-2xl bg-success/[0.07] px-4 py-3 text-sm font-medium text-success">
-        <CheckCircle2 className="size-4" aria-hidden="true" />
-        Toutes les colonnes sont reconnues.
-      </p>
+      <div className="grid gap-3">
+        <p className="flex items-center gap-2 rounded-2xl bg-success/[0.07] px-4 py-3 text-sm font-medium text-success">
+          <CheckCircle2 className="size-4" aria-hidden="true" />
+          Toutes les colonnes sont reconnues.
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button disabled={isSubmitting} onClick={() => void submitMappings([])} type="button">
+            {isSubmitting ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <ArrowRight className="size-4" aria-hidden="true" />}
+            {isSubmitting ? "Enregistrement" : "Continuer"}
+          </Button>
+          {message ? (
+            <p className={`text-sm ${hasError ? "text-danger" : "text-muted-foreground"}`} role={hasError ? "alert" : "status"}>
+              {message}
+            </p>
+          ) : null}
+        </div>
+      </div>
     );
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setIsSubmitting(true);
-    setMessage(null);
-    setHasError(false);
-
     const formData = new FormData(event.currentTarget);
     const mappings = unknownColumns.map((column, index) => ({
       displayLabel: String(formData.get(`mappings.${index}.displayLabel`) ?? column),
       sourceColumn: column,
       targetCategory: String(formData.get(`mappings.${index}.targetCategory`) ?? "OTHER_ELEMENTS"),
     }));
-
-    let shouldReactivate = true;
-
-    try {
-      const response = await fetch(`/api/imports/${importId}/mappings`, {
-        body: JSON.stringify({ mappings }),
-        headers: { "content-type": "application/json" },
-        method: "POST",
-      });
-      const payload = (await response.json().catch(() => null)) as
-        | { error?: { message?: unknown } }
-        | null;
-
-      if (!response.ok) {
-        setHasError(true);
-        setMessage(typeof payload?.error?.message === "string" ? payload.error.message : "Mapping impossible.");
-        return;
-      }
-
-      shouldReactivate = false;
-      window.location.assign(`/manager/imports/${importId}`);
-    } catch {
-      setHasError(true);
-      setMessage("Erreur reseau. Verifiez votre connexion puis reessayez.");
-    } finally {
-      if (shouldReactivate) {
-        setIsSubmitting(false);
-      }
-    }
+    await submitMappings(mappings);
   }
 
   return (
@@ -105,7 +110,7 @@ export function ColumnMappingForm({ importId, unknownColumns }: Props) {
             </div>
             <ArrowRight className="mb-3 hidden size-5 text-muted-foreground md:block" aria-hidden="true" />
             <label className="grid min-w-0 gap-2 text-sm font-medium" htmlFor={labelId}>
-              Libelle
+              Libellé
               <input
                 className={fieldClass}
                 defaultValue={column}
@@ -114,7 +119,7 @@ export function ColumnMappingForm({ importId, unknownColumns }: Props) {
               />
             </label>
             <label className="grid min-w-0 gap-2 text-sm font-medium" htmlFor={categoryId}>
-              Categorie
+              Catégorie
               <select
                 className={fieldClass}
                 id={categoryId}
@@ -134,7 +139,7 @@ export function ColumnMappingForm({ importId, unknownColumns }: Props) {
       <div className="flex flex-wrap items-center gap-3">
         <Button disabled={isSubmitting} type="submit">
           {isSubmitting ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Save className="size-4" aria-hidden="true" />}
-          {isSubmitting ? "Enregistrement" : "Enregistrer les mappings"}
+          {isSubmitting ? "Enregistrement" : "Enregistrer le classement des colonnes"}
         </Button>
         {message ? (
           <p className={`text-sm ${hasError ? "text-danger" : "text-muted-foreground"}`} role={hasError ? "alert" : "status"}>

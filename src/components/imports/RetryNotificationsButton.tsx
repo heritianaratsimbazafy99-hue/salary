@@ -4,6 +4,7 @@ import { useState } from "react";
 import { BellRing, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
+import { fetchApi } from "@/lib/http/read-api-response";
 
 export function RetryNotificationsButton({ importId }: { importId: string }) {
   const [sending, setSending] = useState(false);
@@ -11,15 +12,12 @@ export function RetryNotificationsButton({ importId }: { importId: string }) {
   const [error, setError] = useState(false);
   async function retry() {
     setSending(true); setMessage(null); setError(false);
-    try {
-      const response = await fetch(`/api/imports/${importId}/notifications`, { method: "POST" });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error?.message ?? "Reprise impossible.");
-      const { sent, failed, skipped, remaining, unconfirmed } = payload.data;
-      setError(failed > 0 || unconfirmed > 0);
-      setMessage(`${sent} email(s) envoyé(s), ${failed} échec(s), ${skipped} accès inactif, non activé ou adresse modifiée. ${remaining} restant(s) : relancez ce bouton pour le lot suivant. ${unconfirmed} envoi(s) incertain(s) : contactez le support pour vérifier la livraison avant tout renvoi.`);
-    } catch (cause) { setError(true); setMessage(cause instanceof Error ? cause.message : "Reprise impossible."); }
-    finally { setSending(false); }
+    const result = await fetchApi<{ sent: number; failed: number; skipped: number; remaining: number; unconfirmed: number }>(`/api/imports/${importId}/notifications`, { method: "POST" });
+    setSending(false);
+    if (!result.ok) { setError(true); setMessage(result.message); return; }
+    const { sent, failed, skipped, remaining, unconfirmed } = result.data;
+    setError(failed > 0 || unconfirmed > 0);
+    setMessage(`${sent} email(s) envoyé(s), ${failed} échec(s), ${skipped} accès inactif, non activé ou adresse modifiée. ${remaining} restant(s) : relancez ce bouton pour le lot suivant. ${unconfirmed} envoi(s) incertain(s) : contactez le support pour vérifier la livraison avant tout renvoi.`);
   }
   return <div className="flex h-full flex-col gap-3 rounded-2xl border border-border bg-surface-elevated p-4">
     <div className="flex items-center gap-3">

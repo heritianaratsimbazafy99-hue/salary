@@ -29,8 +29,8 @@ test("manager publishes a payroll import and employee/HR can see it", async ({ p
     });
 
     await expect(page.getByRole("heading", { name: "Imports de paie" })).toBeVisible();
-    await page.getByLabel("Debut de periode").fill(fixture.periodStart);
-    await page.getByLabel("Fin de periode").fill(fixture.periodEnd);
+    await page.getByLabel("Début de période").fill(fixture.periodStart);
+    await page.getByLabel("Fin de période").fill(fixture.periodEnd);
     await page.getByLabel("Fichier Excel").setInputFiles(workbookPath);
     await page.getByRole("button", { name: "Importer" }).click();
 
@@ -38,11 +38,11 @@ test("manager publishes a payroll import and employee/HR can see it", async ({ p
     const importId = page.url().split("/").at(-1);
     expect(importId).toMatch(/^[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { name: "Rapport d'import" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Mapping des colonnes" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Classement des colonnes" })).toBeVisible();
     await expect(page.getByText("cafeteria")).toBeVisible();
 
-    await page.getByLabel("Categorie").selectOption("BENEFIT");
-    await page.getByRole("button", { name: "Enregistrer les mappings" }).click();
+    await page.getByLabel("Catégorie").selectOption("BENEFIT");
+    await page.getByRole("button", { name: "Enregistrer le classement des colonnes" }).click();
     await expect(page.getByRole("button", { name: "Publier" })).toBeVisible({ timeout: 15_000 });
 
     await page.getByRole("button", { name: "Publier" }).click();
@@ -55,7 +55,7 @@ test("manager publishes a payroll import and employee/HR can see it", async ({ p
     );
     await publicationReview.getByRole("button", { name: "Confirmer la publication", exact: true }).click();
     expect((await publicationResponse).status()).toBe(200);
-    await expect(page.locator('[aria-current="step"]').filter({ hasText: "Publication" })).toBeVisible({
+    await expect(page.getByRole("status").filter({ hasText: "Publication terminée" })).toBeVisible({
       timeout: 15_000,
     });
     await expect(page.getByRole("button", { name: "Publier" })).toHaveCount(0);
@@ -90,7 +90,7 @@ test("manager publishes a payroll import and employee/HR can see it", async ({ p
     await expect(page.getByText("Rina Salary")).toBeVisible();
     await expect(page.getByText("cafeteria")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Historique publié" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Télécharger CSV" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Exporter l'historique (tableur)" })).toBeVisible();
     const employeeExport = await page.context().request.get(appUrl("/api/employee/payslips/export"));
     expect(employeeExport.status()).toBe(200);
     expect(await employeeExport.text()).toContain("Rina Salary");
@@ -101,7 +101,7 @@ test("manager publishes a payroll import and employee/HR can see it", async ({ p
       password: fixture.password,
       targetPath: "/hr/analytics",
     });
-    await expect(page.getByRole("heading", { name: "Analytics paie" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Analyses de paie" })).toBeVisible();
     await expect(
       page.getByRole("row", { name: new RegExp(`Codex Audit ${fixture.suffix} Rina Salary`) }),
     ).toBeVisible();
@@ -113,7 +113,7 @@ test("manager publishes a payroll import and employee/HR can see it", async ({ p
 
     await page.goto(appUrl("/hr/audit"));
     await expect(page.getByRole("heading", { name: "Journal d'audit" })).toBeVisible();
-    await expect(page.getByText("PAYROLL_IMPORT_PUBLISHED", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Fiches de paie publiées", { exact: true }).first()).toBeVisible();
     const ownAudit = await fixture.admin.from("audit_logs").select("id").eq("action", "PAYROLL_IMPORT_PUBLISHED").eq("resource_id", importId);
     expect(ownAudit.error).toBeNull();
     expect(ownAudit.data?.length).toBeGreaterThan(0);

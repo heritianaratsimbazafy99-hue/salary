@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
+vi.mock("next/navigation", () => ({ usePathname: () => "/manager/imports/import-1", useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }));
 import { PublishImportButton } from "@/components/imports/PublishImportButton";
 import { ResendInvitationsButton } from "@/components/imports/ResendInvitationsButton";
 

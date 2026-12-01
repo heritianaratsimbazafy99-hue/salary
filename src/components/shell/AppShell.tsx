@@ -3,6 +3,7 @@ import { Building2, Eye, LifeBuoy, LogOut, ShieldCheck, UserRound, UsersRound } 
 
 import type { AppRole } from "@/lib/roles";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { NavScrollArea } from "./NavScrollArea";
 import { RoleNav } from "./RoleNav";
 import { logout } from "@/app/auth/logout/actions";
 import styles from "./AppShell.module.css";
@@ -76,7 +77,9 @@ export function AppShell({ children, role }: AppShellProps) {
           Navigation
         </p>
         {role === "hr_central" || role === "super_admin" ? <div aria-hidden="true" className="hidden h-6 lg:block" /> : null}
-        <RoleNav role={role} />
+        <NavScrollArea>
+          <RoleNav role={role} />
+        </NavScrollArea>
 
         {/* Roles with a long grouped menu keep the Guide link instead of this card. */}
         <div className={`mt-auto hidden rounded-2xl border border-ink-foreground/10 bg-gradient-to-br from-teal/25 to-accent/10 p-4 ${role === "hr_central" || role === "super_admin" ? "" : "lg:block"}`}>
@@ -89,13 +92,14 @@ export function AppShell({ children, role }: AppShellProps) {
           </p>
         </div>
 
-        <form action={logout} className="ml-auto lg:ml-0 lg:mt-3 lg:shrink-0">
+        {/* Pinned footer: always visible under the (scrollable) navigation. */}
+        <form action={logout} className="ml-auto shrink-0 lg:ml-0 lg:mt-2 lg:border-t lg:border-ink-foreground/10 lg:pt-2">
           <button
-            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:w-full lg:text-ink-muted lg:hover:bg-ink-foreground/10 lg:hover:text-ink-foreground lg:focus-visible:ring-accent"
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:w-full lg:justify-start lg:text-ink-muted lg:hover:bg-ink-foreground/10 lg:hover:text-ink-foreground lg:focus-visible:ring-accent"
             type="submit"
           >
             <LogOut className="size-4" aria-hidden="true" />
-            <span className="sr-only sm:not-sr-only">Se déconnecter</span>
+            <span className="sr-only min-[400px]:not-sr-only">Se déconnecter</span>
           </button>
         </form>
       </aside>

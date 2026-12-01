@@ -48,10 +48,10 @@ export function PayslipPreviewTable({ rows, importId }: { rows: PreviewRow[]; im
         <Total label="Lignes modifiées" value={String(totals.adjusted)} tone={totals.adjusted ? "text-amber-foreground" : undefined} />
       </dl>
       <p className="text-sm text-muted-foreground">Lignes {page * pageSize + 1} à {Math.min((page + 1) * pageSize, rows.length)} sur {rows.length}</p>
-      <Table aria-label="Apercu des fiches de paie importees">
+      <Table aria-label="Aperçu des fiches de paie importées">
         <TableHeader>
           <TableRow>
-            <TableHead>Salarie</TableHead>
+            <TableHead>Salarié</TableHead>
             <TableHead className="text-right">Brut</TableHead>
             <TableHead className="text-right">Retenues</TableHead>
             <TableHead>Net</TableHead>

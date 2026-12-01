@@ -56,7 +56,7 @@ export function ImportReport({ validRowCount, invalidRowCount, unknownEmployeeCo
             emphasis={invalidRowCount > 0}
           />
           <StatCard
-            label="Salaries inconnus"
+            label="Salariés inconnus"
             value={formatCount(unknownEmployeeCount)}
             icon={UserX}
             tone={unknownEmployeeCount > 0 ? "amber" : "neutral"}
@@ -93,7 +93,7 @@ export function ImportReport({ validRowCount, invalidRowCount, unknownEmployeeCo
         </Panel>
       ) : (
         <Callout icon={CircleCheckBig} tone="success">
-          Aucune erreur detectee.
+          Aucune erreur détectée.
         </Callout>
       )}
     </section>

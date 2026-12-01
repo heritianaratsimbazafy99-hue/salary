@@ -37,12 +37,16 @@ begin
  perform set_config('request.jwt.claim.sub','',true);
  fingerprint:=public.review_payroll_import(i)->>'fingerprint';
  if not (public.review_payroll_import(i)->'recipients'->0->>'departed')::boolean then raise exception 'missing departure warning'; end if;
- begin perform public.publish_payroll_import_reviewed(i,actor,a,fingerprint); raise exception 'departed publication lacked approval'; exception when sqlstate 'PT409' then null; end;
+ begin perform public.publish_payroll_import_reviewed(i,actor,a,fingerprint); raise exception 'departed publication lacked approval'; exception when sqlstate 'PT428' then null; end;
  perform public.approve_departed_payroll(hr,i,fingerprint);
  update public.employees set full_name='Second Corrected Name' where id=emp;
  begin perform public.publish_payroll_import_reviewed(i,actor,a,fingerprint); raise exception 'identity revision did not invalidate review'; exception when sqlstate 'PT409' then null; end;
+ -- The approval covers the departed lines only: a dossier rename keeps it valid,
+ -- a change of the departed line itself voids it.
+ if not (public.review_payroll_import(i)->'departureApproval'->>'approved')::boolean then raise exception 'unrelated dossier change voided the departure approval'; end if;
+ update public.payroll_import_rows set normalized_data=normalized_data||'{"netAmount":91}'::jsonb where import_id=i;
  fingerprint:=public.review_payroll_import(i)->>'fingerprint';
- begin perform public.publish_payroll_import_reviewed(i,actor,a,fingerprint); raise exception 'old approval accepted'; exception when sqlstate 'PT409' then null; end;
+ begin perform public.publish_payroll_import_reviewed(i,actor,a,fingerprint); raise exception 'old approval accepted'; exception when sqlstate 'PT428' then null; end;
  perform public.approve_departed_payroll(hr,i,fingerprint);
  perform public.publish_payroll_import_reviewed(i,actor,a,fingerprint);
  if not exists(select 1 from public.employees where id=emp and full_name='Second Corrected Name' and not is_active) then raise exception 'publication rewrote dossier or access'; end if;

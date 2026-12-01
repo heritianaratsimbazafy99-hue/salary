@@ -53,7 +53,8 @@ for (const role of ["hr", "superAdmin"] as const) {
       for (const width of [320, 390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto("/hr/audit");
-        const actionLabel = page.getByText(action, { exact: true }).first();
+        // Codes are shown as French labels; the raw code stays in the title attribute.
+        const actionLabel = page.getByText("Colonnes de l’import classées", { exact: true }).first();
         await expect(actionLabel).toBeVisible();
         await expectInsideViewport(actionLabel, width);
         await expectNoDocumentOverflow(page);
@@ -74,7 +75,7 @@ for (const role of ["hr", "superAdmin"] as const) {
           const panel = nav.locator("#nav-more");
           await expect(panel.getByRole("link").first()).toBeFocused();
           const expectedPaths = [
-            "/hr/requests", "/hr/agency-requests", "/hr/employees/access-requests", "/hr/analytics", "/hr/exports", "/hr/agencies", "/hr/organisation", "/hr/users",
+            "/hr/requests", "/hr/agency-requests", "/hr/employees/access-requests", "/hr/payroll-validations", "/hr/analytics", "/hr/exports", "/hr/agencies", "/hr/organisation", "/hr/users",
             ...(role === "superAdmin" ? ["/hr/access"] : []),
             "/hr/audit", ...(role === "superAdmin" ? ["/hr/operations"] : []), "/help",
           ];

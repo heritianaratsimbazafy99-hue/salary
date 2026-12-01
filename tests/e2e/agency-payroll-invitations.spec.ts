@@ -42,7 +42,7 @@ test("explicit individual and selected invitations work before payroll and retry
       await route.abort("failed");
       await page.unroute("**/api/manager/employees/invitations");
     });
-    await page.getByRole("button", { name: "Confirmer et envoyer les invitations" }).click();
+    await page.getByRole("button", { name: "Confirmer et envoyer l’invitation" }).click();
     await expect(page.getByRole("status").filter({ hasText: /fetch|réseau|Failed|Network/i })).toBeVisible();
     const firstMessages = await messages(page.request, fixture.employeeEmail);
     expect(firstMessages).toHaveLength(1);
@@ -55,7 +55,7 @@ test("explicit individual and selected invitations work before payroll and retry
     // Model the provider acknowledgement having succeeded while durable result
     // recording failed. Retrying must use its existing token and provider key.
     expect((await fixture.admin.from("agency_invitation_jobs").update({ status: "FAILED", lease_until: null }).eq("id", firstJob.data!.id)).error).toBeNull();
-    await page.getByRole("button", { name: "Confirmer et envoyer les invitations" }).click();
+    await page.getByRole("button", { name: "Confirmer et envoyer l’invitation" }).click();
     await expect(page.getByRole("status").filter({ hasText: "1 invitation(s) envoyée(s)" })).toBeVisible();
     expect(await messages(page.request, fixture.employeeEmail)).toHaveLength(1);
     expect((await fixture.admin.from("employee_invitations").select("token_hash").eq("agency_id", fixture.agencyId).eq("employee_id", matricule).single()).data).toEqual(invitation.data);
@@ -81,6 +81,23 @@ test("explicit individual and selected invitations work before payroll and retry
   }
 });
 
+async function expectPublicationAwaitsHr(page: import("@playwright/test").Page, fixture: Awaited<ReturnType<typeof createAgencyEmployeeFixture>>, importId: string) {
+  await fixture.managerLogin(page);
+  await page.goto(appUrl(`/manager/imports/${importId}`));
+  await page.getByRole("button", { name: "Publier", exact: true }).click();
+  const review = page.getByRole("dialog", { name: "Vérifier avant publication" });
+  await expect(review.getByRole("heading", { name: "1 salarié parti figure dans cette paie" })).toBeVisible();
+  await expect(review.getByRole("button", { name: "Copier le lien de validation pour les RH" })).toBeVisible();
+  await expect(review.getByRole("button", { name: "En attente de la validation RH" })).toBeDisabled();
+  await review.getByRole("button", { name: "Annuler", exact: true }).click();
+  // The server refuses it on its own, with a dedicated reason and the HR review path.
+  const current = await fixture.admin.rpc("review_payroll_import", { p_import_id: importId });
+  expect(current.error).toBeNull();
+  const refused = await page.request.post(appUrl(`/api/imports/${importId}/publish`), { data: { confirmed: true, fingerprint: current.data.fingerprint } });
+  expect(refused.status()).toBe(409);
+  expect((await refused.json()).error.details).toMatchObject({ reason: "DEPARTURE_APPROVAL_REQUIRED", reviewPath: `/hr/payroll-departure-review/${importId}` });
+}
+
 test("RH approves exact departed payroll version, row corrections invalidate it and publication preserves archived access", async ({ page }) => {
   test.setTimeout(180_000);
   const fixture = await createAgencyEmployeeFixture();
@@ -100,18 +117,16 @@ test("RH approves exact departed payroll version, row corrections invalidate it 
     await page.goto(appUrl(`/manager/imports/${importId}`));
     await page.getByRole("button", { name: "Publier", exact: true }).click();
     let review = page.getByRole("dialog", { name: "Vérifier avant publication" });
-    await expect(review.getByText(/validation RH obligatoire/)).toBeVisible();
     await expect(review.getByText(/Des noms diffèrent/)).toBeVisible();
-    await review.getByRole("checkbox").check();
-    let publication = page.waitForResponse(response => response.url().endsWith(`/api/imports/${importId}/publish`) && response.request().method() === "POST");
-    await review.getByRole("button", { name: "Confirmer la publication", exact: true }).click();
-    expect((await publication).status()).toBe(409);
+    await review.getByRole("button", { name: "Annuler", exact: true }).click();
+    await expectPublicationAwaitsHr(page, fixture, importId);
     expect((await fixture.admin.from("payslips").select("id").eq("employee_id", employeeId)).data).toEqual([]);
 
     let firstApproval = true;
     const approve = async () => {
       await signInAsE2EUser(page, { email: fixture.hr.email, password: fixture.password, targetPath: `/hr/payroll-departure-review/${importId}`, expectedPath: /\/hr\/payroll-departure-review\// });
-      await expect(page.getByText(`${"Nom historique de paie"} · ${matricule} — parti`)).toBeVisible();
+      await expect(page.getByRole("heading", { name: `Nom historique de paie · ${matricule}` })).toBeVisible();
+      await expect(page.getByText(/Parti le 5 janvier 2026/)).toBeVisible();
       if (firstApproval) {
         const current = await fixture.admin.rpc("review_payroll_import", { p_import_id: importId });
         expect(current.error).toBeNull();
@@ -121,8 +136,10 @@ test("RH approves exact departed payroll version, row corrections invalidate it 
         firstApproval = false;
       }
 
-      await page.getByRole("button", { name: "Valider cette version pour les salariés partis" }).click();
-      await expect(page.getByRole("status")).toContainText("Cette version précise est validée");
+      await expect(page.getByRole("button", { name: "Valider ces lignes" })).toBeDisabled();
+      await page.getByRole("checkbox", { name: /J’ai vérifié les dates de départ et les montants/ }).check();
+      await page.getByRole("button", { name: "Valider ces lignes" }).click();
+      await expect(page.getByRole("status").filter({ hasText: "Validation enregistrée" })).toBeVisible();
     };
     await approve();
     const initial = await fixture.admin.from("payroll_departure_approvals").select("fingerprint").eq("import_id", importId).single();
@@ -130,14 +147,7 @@ test("RH approves exact departed payroll version, row corrections invalidate it 
     // A correction to the reviewed rows changes the exact approved version.
     const correction = await fixture.admin.from("payroll_import_rows").update({ normalized_data: { employeeName: "Nom historique de paie", employeeId: matricule, email: fixture.employeeEmail, grossAmount: 110, deductionsTotal: 10, netAmount: 100, periodStart: fixture.periodStart, periodEnd: fixture.periodEnd } }).eq("import_id", importId);
     expect(correction.error).toBeNull();
-    await fixture.managerLogin(page);
-    await page.goto(appUrl(`/manager/imports/${importId}`));
-    await page.getByRole("button", { name: "Publier", exact: true }).click();
-    review = page.getByRole("dialog", { name: "Vérifier avant publication" });
-    await review.getByRole("checkbox").check();
-    publication = page.waitForResponse(response => response.url().endsWith(`/api/imports/${importId}/publish`) && response.request().method() === "POST");
-    await review.getByRole("button", { name: "Confirmer la publication", exact: true }).click();
-    expect((await publication).status()).toBe(409);
+    await expectPublicationAwaitsHr(page, fixture, importId);
     await approve();
     const approved = await fixture.admin.from("payroll_departure_approvals").select("fingerprint").eq("import_id", importId).single();
     expect(approved.data!.fingerprint).not.toBe(initial.data!.fingerprint);
@@ -145,8 +155,9 @@ test("RH approves exact departed payroll version, row corrections invalidate it 
     await page.goto(appUrl(`/manager/imports/${importId}`));
     await page.getByRole("button", { name: "Publier", exact: true }).click();
     review = page.getByRole("dialog", { name: "Vérifier avant publication" });
+    await expect(review.getByText(/Validation RH accordée par Codex HR/)).toBeVisible();
     await review.getByRole("checkbox").check();
-    publication = page.waitForResponse(response => response.url().endsWith(`/api/imports/${importId}/publish`) && response.request().method() === "POST");
+    const publication = page.waitForResponse(response => response.url().endsWith(`/api/imports/${importId}/publish`) && response.request().method() === "POST");
     await review.getByRole("button", { name: "Confirmer la publication", exact: true }).click();
     expect((await publication).status()).toBe(200);
     expect(await employeeRow(fixture, matricule)).toMatchObject({ id: employeeId, full_name: "Dossier officiel E2E", is_active: false, profile_id: null });

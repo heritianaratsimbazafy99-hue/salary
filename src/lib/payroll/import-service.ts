@@ -58,6 +58,25 @@ export function buildImportSummary(input: ImportSummaryInput): ImportSummary {
   };
 }
 
+/**
+ * The import header was created but its rows or row errors could not be saved.
+ * The header is marked FAILED so no incomplete import can be mapped or published.
+ */
+export class PayrollImportPersistenceError extends Error {
+  constructor(readonly importId: string) {
+    super("Impossible d’enregistrer les lignes de l’import.");
+  }
+}
+
+/** Best effort: a header left in READY_FOR_PREVIEW without its rows would look publishable. */
+async function markImportFailed(supabase: SupabaseWriteClient, importId: string) {
+  try {
+    await supabase.from("payroll_imports").update({ status: "FAILED" }).eq("id", importId);
+  } catch {
+    // The caller already reports the failure; nothing more can be done here.
+  }
+}
+
 export async function persistPayrollImport(input: {
   actor: AgencyScopedActor;
   agencyId: string;
@@ -182,7 +201,8 @@ export async function persistPayrollImport(input: {
   if (validImportRows.length > 0) {
     const { error } = await input.supabase.from("payroll_import_rows").insert(validImportRows);
     if (error) {
-      throw new Error("Impossible d'enregistrer les lignes d'import.");
+      await markImportFailed(input.supabase, importId);
+      throw new PayrollImportPersistenceError(importId);
     }
   }
 
@@ -201,7 +221,8 @@ export async function persistPayrollImport(input: {
   if (invalidImportErrors.length > 0) {
     const { error } = await input.supabase.from("payroll_import_errors").insert(invalidImportErrors);
     if (error) {
-      throw new Error("Impossible d'enregistrer les erreurs d'import.");
+      await markImportFailed(input.supabase, importId);
+      throw new PayrollImportPersistenceError(importId);
     }
   }
 
@@ -235,7 +256,7 @@ function validateRowsMatchImportPeriod(
       errors.push({
         errorCode: "period_mismatch",
         fieldName: "periodStart",
-        message: "La periode de debut de la ligne ne correspond pas a la periode d'import.",
+        message: "La date de début de la ligne ne correspond pas à la période de l'import.",
         rawValue: row.data.periodStart,
       });
     }
@@ -244,7 +265,7 @@ function validateRowsMatchImportPeriod(
       errors.push({
         errorCode: "period_mismatch",
         fieldName: "periodEnd",
-        message: "La periode de fin de la ligne ne correspond pas a la periode d'import.",
+        message: "La date de fin de la ligne ne correspond pas à la période de l'import.",
         rawValue: row.data.periodEnd,
       });
     }

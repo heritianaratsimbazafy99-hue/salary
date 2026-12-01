@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ArrowRightLeft, CalendarRange, MapPin } from "lucide-react";
@@ -13,6 +14,7 @@ import { listDirectory } from "@/lib/hr/employees";
 import { listAssignments, listReplacementCandidates, listReplacements } from "@/lib/hr/planning";
 import { listHrReferential } from "@/lib/hr/referential";
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Planning de l’équipe" };
 async function save(form: FormData): Promise<AdminFormResult> { "use server"; const r = await runSaveAssignment(form); revalidatePath("/team/planning"); return r; }
 async function confirm(form: FormData): Promise<AdminFormResult> { "use server"; const r = await runConfirmReplacement(form); revalidatePath("/team/planning"); return r; }
 async function cancel(form: FormData): Promise<AdminFormResult> { "use server"; const r = await runCancelReplacement(form); revalidatePath("/team/planning"); return r; }

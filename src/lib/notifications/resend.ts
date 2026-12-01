@@ -1,26 +1,58 @@
 const DEFAULT_APP_URL = "http://localhost:3000";
 const PAYSLIP_PATH = "/employee/payslips";
 
+const FRENCH_MONTHS = [
+  "janvier", "février", "mars", "avril", "mai", "juin",
+  "juillet", "août", "septembre", "octobre", "novembre", "décembre",
+] as const;
+const PASSWORD_REASSURANCE = "MadajobPay ne vous demandera jamais votre mot de passe par email.";
+
 type PayslipPublishedEmailInput = {
   employeeName: string;
   appUrl: string;
   invitationToken?: string;
+  /** First day of the pay period (YYYY-MM-DD). Rendered as "novembre 2026". */
+  periodStart?: string;
+  /**
+   * Invitation emails only: false when this is the employee's first published
+   * payslip. Any other value (true or unknown) uses the neutral "nouvelle fiche"
+   * wording, which stays correct for a second month without activation.
+   */
+  hasEarlierPayslips?: boolean;
 };
 
+/** "2026-11-01" -> "novembre 2026"; null for anything that is not a calendar month. */
+export function formatPayPeriodLabel(periodStart: string | undefined | null) {
+  const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(periodStart?.trim() ?? "");
+  if (!match) return null;
+  const month = FRENCH_MONTHS[Number(match[2]) - 1];
+  return month ? `${month} ${match[1]}` : null;
+}
+
 export function buildPayslipPublishedEmail(input: PayslipPublishedEmailInput) {
+  const period = formatPayPeriodLabel(input.periodStart);
+  const name = input.employeeName;
+
   if (input.invitationToken) {
     const invitationUrl = new URL("/auth/invitation", safeAppOrigin(input.appUrl));
     invitationUrl.searchParams.set("token", input.invitationToken);
+    const availability = `${input.hasEarlierPayslips === false ? "Votre première fiche de paie" : "Une nouvelle fiche de paie"}${period ? ` (${period})` : ""} est disponible.`;
+    const url = invitationUrl.toString();
     return {
       subject: "Activez votre espace salarié MadajobPay",
-      html: `<p>Bonjour ${escapeHtml(input.employeeName)},</p><p>Votre première fiche de paie est disponible. Activez votre espace sécurisé pour la consulter.</p><p><a href="${escapeHtml(invitationUrl.toString())}">Activer mon espace salarié</a></p><p>Ce lien personnel est valable 14 jours. Un lien de confirmation sera envoyé à cette adresse email.</p>`,
+      html: `<p>Bonjour ${escapeHtml(name)},</p><p>${escapeHtml(availability)} Activez votre espace sécurisé pour la consulter.</p><p><a href="${escapeHtml(url)}">Activer mon espace salarié</a></p><p>Ce lien personnel est valable 14 jours. Un lien de confirmation sera envoyé à cette adresse email.</p><p>${PASSWORD_REASSURANCE}</p>`,
+      text: `Bonjour ${name},\n\n${availability} Activez votre espace sécurisé pour la consulter.\n\nActiver mon espace salarié : ${url}\n\nCe lien personnel est valable 14 jours. Un lien de confirmation sera envoyé à cette adresse email.\n\n${PASSWORD_REASSURANCE}\n`,
     };
   }
   const payslipUrl = buildPayslipUrl(input.appUrl);
+  const availability = period
+    ? `Votre fiche de paie interne de ${period} est disponible dans votre espace sécurisé.`
+    : "Une nouvelle fiche de paie interne est disponible dans votre espace sécurisé.";
 
   return {
-    subject: "Nouvelle fiche de paie disponible",
-    html: `<p>Bonjour ${escapeHtml(input.employeeName)},</p><p>Une nouvelle fiche de paie interne est disponible dans votre espace securise.</p><p><a href="${escapeHtml(payslipUrl)}">Ouvrir mon espace</a></p>`,
+    subject: period ? `Nouvelle fiche de paie disponible — ${period}` : "Nouvelle fiche de paie disponible",
+    html: `<p>Bonjour ${escapeHtml(name)},</p><p>${escapeHtml(availability)}</p><p><a href="${escapeHtml(payslipUrl)}">Ouvrir mon espace</a></p><p>${PASSWORD_REASSURANCE}</p>`,
+    text: `Bonjour ${name},\n\n${availability}\n\nOuvrir mon espace : ${payslipUrl}\n\n${PASSWORD_REASSURANCE}\n`,
   };
 }
 

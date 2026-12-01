@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { BarChart3 } from "lucide-react";
 
@@ -15,6 +16,8 @@ import { recordAuditEvent } from "@/lib/audit/server";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "Analyses de paie" };
 
 export default async function AnalyticsPage() {
   let actor: Awaited<ReturnType<typeof requireCanReadPayrollAnalytics>>;
@@ -48,7 +51,7 @@ export default async function AnalyticsPage() {
       <div className="flex flex-col gap-6 sm:gap-8">
         <PageHeader
           eyebrow="Administration RH"
-          title="Analytics paie"
+          title="Analyses de paie"
           icon={BarChart3}
           description="Analyse détaillée des données de paie publiées sur l'ensemble des agences."
         />

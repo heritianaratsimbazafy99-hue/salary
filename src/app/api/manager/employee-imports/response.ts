@@ -6,7 +6,8 @@ export function employeeImportError(error: unknown) {
   const code = error && typeof error === "object" && "code" in error ? error.code : "";
   const message = error instanceof Error ? error.message : "";
   const status = message === AUTH_REQUIRED_ERROR_MESSAGE ? 401 : message === FORBIDDEN_ERROR_MESSAGE || code === "42501" ? 403 : code === "P0002" ? 404 : code === "PT410" ? 410 : code === "PT409" || code === "23505" || code === "40001" ? 409 : code === "22023" || error instanceof EmployeeImportInputError ? 422 : 500;
-  return NextResponse.json({ error: status === 409 ? "Les données ont changé. Revoir la sélection avant de confirmer. Aucune création partielle n’a été effectuée." : status === 410 ? "Ce rapport a expiré. Rechargez le fichier." : status === 403 ? "Accès refusé à cet import." : status === 401 ? "Votre session a expiré. Reconnectez-vous." : status === 404 ? "Import introuvable ou expiré." : status === 422 && error instanceof EmployeeImportInputError ? message : status === 422 ? "Des lignes restent invalides. Revoyez la sélection." : "Import indisponible. Réessayez sans recharger le fichier si le rapport existe déjà." }, { status });
+  const userMessage = status === 409 ? "Les données ont changé. Revoir la sélection avant de confirmer. Aucune création partielle n’a été effectuée." : status === 410 ? "Ce rapport a expiré. Rechargez le fichier." : status === 403 ? "Accès refusé à cet import." : status === 401 ? "Votre session a expiré. Reconnectez-vous." : status === 404 ? "Import introuvable ou expiré." : status === 422 && error instanceof EmployeeImportInputError ? message : status === 422 ? "Des lignes restent invalides. Revoyez la sélection." : "Import indisponible. Réessayez sans recharger le fichier si le rapport existe déjà.";
+  return NextResponse.json({ error: { message: userMessage } }, { status });
 }
 
 /** Bound chunked bodies too: content-length is only an early hint. */

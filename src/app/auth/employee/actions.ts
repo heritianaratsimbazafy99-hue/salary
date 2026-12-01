@@ -15,7 +15,7 @@ export async function employeePasswordLogin(_previous: EmployeePasswordFormState
 
 export async function employeeChoosePassword(_previous: EmployeePasswordFormState, data: FormData): Promise<EmployeePasswordFormState> {
   const password = value(data, "password");
-  if (!validEmployeePassword(password) || password !== value(data, "confirmation")) return { error: "Choisissez au moins 15 caractères, sans dépasser 72 octets, et saisissez le même mot de passe dans les deux champs. Les accents et emoji occupent plusieurs octets." };
+  if (!validEmployeePassword(password) || password !== value(data, "confirmation")) return { error: "Choisissez au moins 15 caractères et saisissez le même mot de passe dans les deux champs. Si votre phrase est très longue ou contient beaucoup d’accents ou d’emoji, raccourcissez-la." };
   try {
     const result = await setEmployeePasswordWithTicket({ identifier: value(data, "identifier"), ticket: value(data, "ticket").trim(), password, ip: await employeeAccessIp() });
     if (result === "success") return { success: "Votre mot de passe est enregistré. Connectez-vous avec votre identifiant salarié.", identifier: value(data, "identifier").trim().toUpperCase() };

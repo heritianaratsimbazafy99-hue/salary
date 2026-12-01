@@ -235,7 +235,7 @@ describe("ensureEmployeeAuthProfile", () => {
         },
         client as unknown as Parameters<typeof ensureEmployeeAuthProfile>[1],
       ),
-    ).rejects.toThrow("Impossible de creer l'invitation salarie.");
+    ).rejects.toThrow("Impossible de créer l'invitation salarié.");
 
     expect(tableWithDelete(client, "employees").delete).toHaveBeenCalled();
     expect(tableWithDelete(client, "profiles").delete).not.toHaveBeenCalled();
@@ -289,7 +289,7 @@ describe("ensureEmployeeAuthProfile", () => {
         },
         client as unknown as Parameters<typeof ensureEmployeeAuthProfile>[1],
       ),
-    ).rejects.toThrow("Impossible de creer l'invitation salarie.");
+    ).rejects.toThrow("Impossible de créer l'invitation salarié.");
 
     expect(tableWithUpdate(client, "employees").update).toHaveBeenCalledWith({
       email: previousEmployee.email,
@@ -376,7 +376,7 @@ describe("linkEmployeeAuthProfile", () => {
         employeeId: "EMP-001",
         fullName: "Rina Salary",
       }),
-    ).rejects.toThrow("Impossible de rattacher le salarie a son compte.");
+    ).rejects.toThrow("Impossible de rattacher le salarié à son compte.");
 
     expect(sequence).toEqual([
       "createUser",
