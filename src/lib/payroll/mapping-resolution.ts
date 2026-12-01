@@ -40,7 +40,7 @@ export type ResolveColumnMappingResult = {
 export class ResolveMappingNotFoundError extends Error {}
 export class ResolveMappingConflictError extends Error {
   constructor(readonly status: string) {
-    super("Import cannot be mapped from its current status.");
+    super("Cet import n’attend plus d’association de colonnes.");
   }
 }
 export class ResolveMappingValidationError extends Error {}
@@ -205,7 +205,7 @@ function normalizeMappings(
       !acceptedColumnSet.has(sourceColumn) ||
       !isPayItemCategory(mapping.targetCategory)
     ) {
-      throw new ResolveMappingValidationError("Mapping de colonne invalide.");
+      throw new ResolveMappingValidationError("Association invalide : la colonne n’existe pas dans cet import ou sa catégorie est inconnue. Rechargez la page.");
     }
 
     mappingBySourceColumn.set(sourceColumn, {
@@ -217,7 +217,9 @@ function normalizeMappings(
 
   const missingColumns = input.requiredColumns.filter((column) => !mappingBySourceColumn.has(column));
   if (missingColumns.length > 0) {
-    throw new ResolveMappingValidationError("Toutes les colonnes inconnues doivent etre mappees.");
+    throw new ResolveMappingValidationError(
+      `Associez chaque colonne non reconnue à une catégorie avant de continuer (${missingColumns.length} restante${missingColumns.length > 1 ? "s" : ""}).`,
+    );
   }
 
   return Array.from(mappingBySourceColumn.values());
@@ -271,7 +273,7 @@ async function updateImportRowPayItems(
     .eq("agency_id", input.agencyId);
 
   if (error) {
-    throw new Error("Impossible de recalculer les elements de paie.");
+    throw new Error("Impossible de recalculer les éléments de paie.");
   }
 }
 

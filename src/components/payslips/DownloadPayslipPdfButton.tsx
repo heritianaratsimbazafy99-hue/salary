@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 
 import { buttonClasses } from "@/components/ui/Button";
+import { NETWORK_ERROR_MESSAGE, readApiResponse } from "@/lib/http/read-api-response";
 
 export function DownloadPayslipPdfButton({ payslipId }: { payslipId: string }) {
   const [pending, setPending] = useState(false);
@@ -13,10 +14,11 @@ export function DownloadPayslipPdfButton({ payslipId }: { payslipId: string }) {
     setPending(true);
     setError("");
     try {
-      const response = await fetch(`/api/employee/payslips/${encodeURIComponent(payslipId)}/pdf`, { cache: "no-store" });
+      const response = await fetch(`/api/employee/payslips/${encodeURIComponent(payslipId)}/pdf`, { cache: "no-store" }).catch(() => null);
+      if (!response) throw new Error(NETWORK_ERROR_MESSAGE);
       if (!response.ok) {
-        const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error?.message ?? "Impossible de télécharger la fiche PDF.");
+        const failure = await readApiResponse(response);
+        throw new Error(failure.ok ? "Impossible de télécharger la fiche PDF." : failure.message);
       }
       const url = URL.createObjectURL(await response.blob());
       const anchor = document.createElement("a");

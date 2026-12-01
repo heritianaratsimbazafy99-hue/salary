@@ -55,7 +55,7 @@ describe("AuditPage", () => {
 
     render(await AuditPage({}));
 
-    expect(screen.getByRole("heading", { name: "Acces refuse" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Accès refusé" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Journal d'audit" })).toBeNull();
     expect(auditPageMocks.createClient).not.toHaveBeenCalled();
   });

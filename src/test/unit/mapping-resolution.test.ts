@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveImportColumnMappings } from "@/lib/payroll/mapping-resolution";
+import { ResolveMappingValidationError, resolveImportColumnMappings } from "@/lib/payroll/mapping-resolution";
 
 const AGENCY_ID = "00000000-0000-0000-0000-000000000101";
 const OTHER_AGENCY_ID = "00000000-0000-0000-0000-000000000202";
@@ -292,5 +292,43 @@ describe("resolveImportColumnMappings", () => {
         readSupabase: client,
       }),
     ).rejects.toThrow("Action non autorisee.");
+  });
+  it("finalises with an empty list when every unknown column is already mapped for the agency", async () => {
+    const db = createMappingDb();
+    db.column_mappings.push({ agency_id: AGENCY_ID, created_by: ACTOR_PROFILE_ID, display_label: "Cantine", source_column: "cafeteria", target_category: "BENEFIT" });
+    db.payroll_imports.push({ agency_id: AGENCY_ID, id: IMPORT_ID, status: "NEEDS_MAPPING" });
+    db.payroll_import_rows.push({ agency_id: AGENCY_ID, id: "00000000-0000-0000-0000-000000000503", import_id: IMPORT_ID, pay_items: [], raw_unknown_columns: { cafeteria: "2 500" } });
+    const client = createMappingClient(db) as unknown as MappingClient;
+
+    const result = await resolveImportColumnMappings({
+      actor: { agencyId: AGENCY_ID, id: ACTOR_PROFILE_ID, role: "agency_manager" },
+      importId: IMPORT_ID,
+      mappings: [],
+      createWriteSupabase: () => client,
+      readSupabase: client,
+    });
+
+    expect(result).toEqual({ importId: IMPORT_ID, mappedColumnCount: 0, status: "READY_FOR_PREVIEW" });
+    expect(db.payroll_imports[0]).toMatchObject({ status: "READY_FOR_PREVIEW" });
+    expect(db.payroll_import_rows[0]).toMatchObject({ pay_items: [expect.objectContaining({ amount: 2500, category: "BENEFIT", label: "Cantine" })] });
+  });
+
+  it("rejects an empty list in French while a column is still unmapped", async () => {
+    const db = createMappingDb();
+    db.payroll_imports.push({ agency_id: AGENCY_ID, id: IMPORT_ID, status: "NEEDS_MAPPING" });
+    db.payroll_import_rows.push({ agency_id: AGENCY_ID, id: "00000000-0000-0000-0000-000000000504", import_id: IMPORT_ID, pay_items: [], raw_unknown_columns: { bonus: "50 000" } });
+    const client = createMappingClient(db) as unknown as MappingClient;
+
+    const attempt = resolveImportColumnMappings({
+      actor: { agencyId: AGENCY_ID, id: ACTOR_PROFILE_ID, role: "agency_manager" },
+      importId: IMPORT_ID,
+      mappings: [],
+      createWriteSupabase: () => client,
+      readSupabase: client,
+    });
+
+    await expect(attempt).rejects.toBeInstanceOf(ResolveMappingValidationError);
+    await expect(attempt).rejects.toThrow("Associez chaque colonne non reconnue à une catégorie avant de continuer (1 restante).");
+    expect(db.payroll_imports[0]).toMatchObject({ status: "NEEDS_MAPPING" });
   });
 });

@@ -24,7 +24,7 @@ type ProfileLookupClient = {
 
 export async function GET() {
   if (process.env.NODE_ENV === "production") {
-    return NextResponse.json(apiError("NOT_FOUND", "Not found"), { status: 404 });
+    return NextResponse.json(apiError("NOT_FOUND", "Page introuvable."), { status: 404 });
   }
 
   const supabase = await createClient();
@@ -32,13 +32,13 @@ export async function GET() {
   const authUserId = userResult.user?.id;
 
   if (!authUserId) {
-    return NextResponse.json(apiError("UNAUTHORIZED", "Authentication required"), { status: 401 });
+    return NextResponse.json(apiError("UNAUTHORIZED", "Votre session a expiré. Reconnectez-vous puis réessayez."), { status: 401 });
   }
 
   const profileClient = supabase as unknown as Partial<ProfileLookupClient>;
 
   if (!hasProfileQuery(profileClient)) {
-    return NextResponse.json(apiError("FORBIDDEN", "Forbidden"), { status: 403 });
+    return NextResponse.json(apiError("FORBIDDEN", "Accès refusé : test réservé à l’équipe RH."), { status: 403 });
   }
 
   const { data: profile } = await profileClient
@@ -48,7 +48,7 @@ export async function GET() {
     .single();
 
   if (!isAppRole(profile?.role) || !canReadPayrollAnalytics(profile.role)) {
-    return NextResponse.json(apiError("FORBIDDEN", "Forbidden"), { status: 403 });
+    return NextResponse.json(apiError("FORBIDDEN", "Accès refusé : test réservé à l’équipe RH."), { status: 403 });
   }
 
   return NextResponse.json({

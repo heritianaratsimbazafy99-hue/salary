@@ -47,7 +47,7 @@ test("two agency managers share a minimal employee, edit operations and cannot o
     await expect(page.getByRole("heading", { name: "Identité officielle E2E", level: 1 })).toBeVisible();
     await expect(page.getByLabel("Poste", { exact: true })).toHaveValue("Conseiller agence");
     await page.goto(appUrl(`/hr/employees/${employee.id}`));
-    await expect(page.getByRole("heading", { name: "Acces refuse" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Accès refusé" })).toBeVisible();
     await other.managerLogin(page);
     await expect(page.locator(`a[href="/manager/employees/${employee.id}"]`)).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText("Identité officielle E2E");

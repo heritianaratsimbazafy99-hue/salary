@@ -64,7 +64,7 @@ describe("ManagerImportsPage", () => {
 
     render(await ManagerImportsPage());
 
-    expect(screen.getByRole("heading", { name: "Acces refuse" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Accès refusé" })).toBeTruthy();
     expect(managerImportsPageMocks.createClient).not.toHaveBeenCalled();
   });
 

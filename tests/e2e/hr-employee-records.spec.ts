@@ -67,7 +67,7 @@ test("HR completes a file; employee, manager and client each see only what their
     for (const secret of ["+261 34 11 222 33", "CN-778899", employeeEmail]) await expect(page.getByText(secret)).toHaveCount(0);
     const employeeId = (await fixture.admin.from("employees").select("id").eq("employee_id", matricule).single()).data!.id;
     await page.goto(appUrl(`/hr/employees/${employeeId}`));
-    await expect(page.getByRole("heading", { name: "Acces refuse" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Accès refusé" })).toBeVisible();
 
     await signInAsE2EUser(page, { email: client.email, password: fixture.password, targetPath: "/client", expectedPath: /\/client$/ });
     await expect(page.getByText("Aucun collaborateur correspondant.")).toBeVisible();

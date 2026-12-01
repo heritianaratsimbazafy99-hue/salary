@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { EmployeeImportReport } from "@/lib/employees/import-schema";
 import { buttonClasses } from "@/components/ui/Button";
+import { fetchApi } from "@/lib/http/read-api-response";
 const labels = { CREATE: "À créer", IDENTICAL: "Identique — ignoré", CONFLICT: "Conflit", DUPLICATE: "Doublon", ARCHIVED: "Archivé", DISABLED: "Accès désactivé", INVALID: "Invalide", EXCLUDED: "Exclu" };
 export function EmployeeImportReview({ report }: { report: EmployeeImportReport }) {
   const router = useRouter();
@@ -12,13 +13,15 @@ export function EmployeeImportReview({ report }: { report: EmployeeImportReport 
   const committed = report.status === "COMMITTED";
   async function submit(intent: "review" | "commit") {
     if (pending) return; setPending(true); setError("");
-    try {
-      const response = await fetch(`/api/manager/employee-imports/${report.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ intent, fingerprint: report.fingerprint, ...(intent === "review" ? { excluded } : {}) }) });
-      const result = await response.json();
-      if (!response.ok) { if (response.status === 409) setStale(true); throw new Error(result.error || "Action indisponible."); }
-      setConfirmed(false); setDirty(false); setStale(false); router.refresh();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Connexion interrompue. Le rapport permet de reprendre sans création en double."); }
-    finally { setPending(false); }
+    const result = await fetchApi(`/api/manager/employee-imports/${report.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ intent, fingerprint: report.fingerprint, ...(intent === "review" ? { excluded } : {}) }) });
+    setPending(false);
+    if (!result.ok) {
+      // A conflict or an expired report invalidates the fingerprint held here: require a reload first.
+      if (result.status === 409 || result.status === 410) { setStale(true); setConfirmed(false); }
+      setError(result.status === 0 ? "Connexion interrompue. Le rapport permet de reprendre sans création en double." : result.message);
+      return;
+    }
+    setConfirmed(false); setDirty(false); setStale(false); router.refresh();
   }
   return <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
     {committed ? <p role="status" className="rounded-xl border border-border p-4">Import confirmé : {report.created_count} salarié(s) créé(s). Les salariés identiques ont été ignorés. Aucun email envoyé. Les invitations se demandent explicitement depuis l’annuaire.</p> : <p>Vérifiez chaque ligne. Les salariés identiques sont ignorés. Excluez les lignes en conflit ou corrigez leur dossier, puis revoyez la sélection. Aucune création n’a lieu avant confirmation.</p>}
