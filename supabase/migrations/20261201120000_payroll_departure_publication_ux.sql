@@ -422,3 +422,23 @@ begin
  if not found or p.auth_user_id is null then return false; end if;
  return exists(select 1 from auth.users u where u.id=p.auth_user_id and u.email_confirmed_at is not null and lower(u.email)=lower(p_email) and u.deleted_at is null and (u.banned_until is null or u.banned_until<=now()));
 end; $$;
+
+-- Departed employees without an activated account are journaled as not notified
+-- (src/lib/payroll/publish.ts NOTIFICATION_FAILURE_REASONS.departedWithoutAccount):
+-- report them apart from genuine delivery failures.
+create or replace function public.payroll_publication_summary(p_import_id uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare v_agency uuid; v_departed_reason constant text := 'Salarié parti sans compte activé : non notifié.';
+begin
+ select agency_id into v_agency from public.payroll_imports where id=p_import_id and status in ('PUBLISHED','SUPERSEDED') and created_at+interval '1 year'>now();
+ if v_agency is null then return null; end if;
+ if not private.agency_can_read(v_agency) then raise exception 'forbidden' using errcode='42501'; end if;
+ return jsonb_build_object(
+  'publishedCount',(select count(*) from public.payslip_versions v where v.import_id=p_import_id and v.agency_id=v_agency),
+  'manualNotificationCount',(select count(*) from public.payroll_import_rows r join public.employees e on e.agency_id=r.agency_id and e.employee_id=r.employee_id where r.import_id=p_import_id and e.notification_mode='MANUAL'),
+  'emailAcceptedCount',(select count(*) from public.notifications n where n.notification_type='PAYSLIP_PUBLISHED' and n.resource_type='payslip' and n.status='SENT' and n.payroll_import_id=p_import_id),
+  'emailFailedCount',(select count(*) from public.notifications n where n.notification_type='PAYSLIP_PUBLISHED' and n.resource_type='payslip' and n.status='FAILED' and n.payroll_import_id=p_import_id and n.failure_reason is distinct from v_departed_reason),
+  'emailPendingCount',(select count(*) from public.notifications n where n.notification_type='PAYSLIP_PUBLISHED' and n.resource_type='payslip' and n.status='PENDING' and n.payroll_import_id=p_import_id),
+  'departedWithoutAccountCount',(select count(*) from public.notifications n where n.notification_type='PAYSLIP_PUBLISHED' and n.resource_type='payslip' and n.status='FAILED' and n.payroll_import_id=p_import_id and n.failure_reason=v_departed_reason)
+ );
+end $$;

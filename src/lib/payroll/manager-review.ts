@@ -57,4 +57,5 @@ export const PayrollPublicationSummarySchema = z.object({
   emailAcceptedCount: z.number().int().nonnegative(),
   emailFailedCount: z.number().int().nonnegative(),
   emailPendingCount: z.number().int().nonnegative(),
+  departedWithoutAccountCount: z.number().int().nonnegative().optional(),
 });

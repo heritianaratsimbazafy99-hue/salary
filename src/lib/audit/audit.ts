@@ -1,5 +1,8 @@
 const ALLOWED_METADATA_KEYS = new Set([
   "rowCount",
+  "deliveryIncomplete",
+  "departedWithoutAccountCount",
+  "manualNotificationCount",
   "format",
   "exportType",
   "exportJobId",

@@ -205,6 +205,7 @@ export default async function ImportDetailPage({ params, searchParams }: PagePro
               <div><dt>Emails en échec</dt><dd>{summary.emailFailedCount}</dd></div>
               <div><dt>Emails en attente</dt><dd>{summary.emailPendingCount}</dd></div>
               <div><dt>Salariés à informer manuellement</dt><dd>{summary.manualNotificationCount}</dd></div>
+              {summary.departedWithoutAccountCount ? <div><dt>Salariés partis non notifiés (sans compte)</dt><dd>{summary.departedWithoutAccountCount}</dd></div> : null}
             </dl> : <p className="mb-4 text-sm">Le résumé des notifications est temporairement indisponible.</p>}
             <div className="grid gap-4 md:grid-cols-2">
               <ManualPayrollAnnouncement /><ResendInvitationsButton importId={payrollImport.id} />
