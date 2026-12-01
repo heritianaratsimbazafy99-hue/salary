@@ -137,6 +137,14 @@ begin
  for n in 1..5 loop if not (public.assisted_access_rate_limit(repeat('a',64),repeat('b',64),'LOGIN')->>'allowed')::boolean then raise exception 'legitimate quota too low'; end if; end loop;
  if (public.assisted_access_rate_limit(repeat('a',64),repeat('b',64),'LOGIN')->>'allowed')::boolean then raise exception 'identifier quota bypass'; end if;
  if not (public.assisted_access_rate_limit(repeat('c',64),repeat('b',64),'LOGIN')->>'allowed')::boolean then raise exception 'shared IP blocked prematurely'; end if;
+ -- A shared operator/office IP serves a payday wave; once saturated it creates no new identifier keys.
+ for n in 1..120 loop if not (public.assisted_access_rate_limit(lpad(to_hex(n),64,'d'),repeat('e',64),'LOGIN')->>'allowed')::boolean then raise exception 'shared IP blocked under 1000 logins'; end if; end loop;
+ update private.assisted_access_rate_limits set attempts=1000 where key='LOGIN:ip:'||repeat('e',64);
+ if (public.assisted_access_rate_limit(repeat('f',64),repeat('e',64),'LOGIN')->>'allowed')::boolean then raise exception 'shared IP quota bypass'; end if;
+ if exists(select 1 from private.assisted_access_rate_limits where key='LOGIN:id:'||repeat('f',64)) then raise exception 'saturated IP still stores identifier keys'; end if;
+ if not (public.assisted_access_rate_limit(repeat('f',64),repeat('e',64),'TICKET')->>'allowed')::boolean then raise exception 'ticket quota shared with login'; end if;
+ update private.assisted_access_rate_limits set attempts=300 where key='TICKET:ip:'||repeat('e',64);
+ if (public.assisted_access_rate_limit(repeat('0',64),repeat('e',64),'TICKET')->>'allowed')::boolean then raise exception 'ticket shared IP quota bypass'; end if;
  if exists(select 1 from public.audit_logs where resource_type='assisted_access' and (metadata::text like '%'||(v->>'ticket')||'%' or metadata::text like '%261340000101%')) then raise exception 'secret in audit'; end if;
  -- Legacy email authorization remains outside this additional gate.
  if not public.assisted_access_session_allowed(legacy_uid,null) then raise exception 'legacy account affected'; end if;

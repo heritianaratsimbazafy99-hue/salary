@@ -43,8 +43,9 @@ export async function loginEmployeeWithPassword(input: { identifier: string; pas
   let session: Awaited<ReturnType<typeof sessionFactory>> | null = null;
   try {
     const identifier = normalizeLoginIdentifier(input.identifier);
-    if (!await allowEmployeeAccessAttempt(identifier, input.ip, "LOGIN", admin)) return false;
+    // Malformed input can never succeed: reject it before it creates rate-limit keys.
     if (!/^MP-[0-9A-F]{16}$/.test(identifier) || !input.password || Buffer.byteLength(input.password, "utf8") > PASSWORD_MAX_BYTES) return false;
+    if (!await allowEmployeeAccessAttempt(identifier, input.ip, "LOGIN", admin)) return false;
     const { data: target, error } = await admin.rpc("assisted_access_login_target", { p_login_identifier: identifier });
     if (error || typeof target?.phone !== "string" || typeof target.auth_user_id !== "string") return false;
     session = await sessionFactory();
@@ -75,8 +76,8 @@ export async function setEmployeePasswordWithTicket(input: { identifier: string;
   let mutationStarted = false;
   try {
     const identifier = normalizeLoginIdentifier(input.identifier);
-    if (!await allowEmployeeAccessAttempt(identifier, input.ip, "TICKET", admin)) return "unavailable";
     if (!/^MP-[0-9A-F]{16}$/.test(identifier) || !/^[A-Za-z0-9_-]{32,256}$/.test(input.ticket) || !validEmployeePassword(input.password)) return "unavailable";
+    if (!await allowEmployeeAccessAttempt(identifier, input.ip, "TICKET", admin)) return "unavailable";
     const { data: attempt, error } = await admin.rpc("assisted_access_reserve", {
       p_login_identifier: identifier, p_ticket_hash: hashAccessTicket(input.ticket),
     });

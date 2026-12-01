@@ -29,6 +29,12 @@ function clients() {
 }
 beforeEach(() => vi.clearAllMocks());
 describe("employee password native Auth orchestration", () => {
+  it("rejects malformed identifiers before creating rate-limit keys", async () => {
+    const c = clients();
+    await expect(loginEmployeeWithPassword({ identifier: "random-value", password: "x", ip: "local" }, c.typedAdmin, c.sessionFactory)).resolves.toBe(false);
+    await expect(setEmployeePasswordWithTicket({ ...input, identifier: "MP-NOTHEX" }, c.typedAdmin)).resolves.toBe("unavailable");
+    expect(c.admin.rpc).not.toHaveBeenCalled();
+  });
   it("validates 15 Unicode characters without trimming the password", () => {
     expect(validEmployeePassword("a".repeat(14))).toBe(false);
     expect(validEmployeePassword("😀".repeat(14))).toBe(false);
