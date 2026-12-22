@@ -47,7 +47,8 @@ test("explicit individual and selected invitations work before payroll and retry
     const firstMessages = await messages(page.request, fixture.employeeEmail);
     expect(firstMessages).toHaveLength(1);
     expect(firstMessages[0].html).toContain("Vos fiches apparaîtront après leur publication");
-    expect(firstMessages[0].html).not.toContain("Votre première fiche de paie est disponible");
+    // The payslip invitation names its issuer ("…, émise par Madajob, est disponible") : match the stem.
+    expect(firstMessages[0].html).not.toContain("première fiche de paie");
     const firstJob = await fixture.admin.from("agency_invitation_jobs").select("id,operation_id,status").eq("employee_id", employee.id).single();
     expect(firstJob.error).toBeNull();
     expect(firstJob.data!.operation_id).toBe(operation!.idempotencyKey);

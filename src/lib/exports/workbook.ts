@@ -1,10 +1,11 @@
 import "server-only";
 import ExcelJS from "exceljs";
+import { PRODUCT_NAME } from "@/lib/brand/brand";
 import type { ImportReportExportRow, PublishedPayslipExportRow } from "@/lib/payroll/export";
 
 export async function buildExportWorkbook(rows: ImportReportExportRow[] | PublishedPayslipExportRow[], type: "IMPORT_REPORT" | "PUBLISHED_PAYSLIPS"): Promise<Uint8Array> {
   const book = new ExcelJS.Workbook();
-  book.creator = "Salary";
+  book.creator = PRODUCT_NAME;
   const sheet = book.addWorksheet(type === "IMPORT_REPORT" ? "Imports" : "Fiches publiées");
   const keys = type === "IMPORT_REPORT"
     ? ["id", "agencyId", "periodStart", "periodEnd", "status", "sourceFilename", "validRowCount", "invalidRowCount", "unknownEmployeeCount", "createdAt"]

@@ -3,7 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/components/brand/BrandLogo", () => ({ BrandLogo: () => null }));
+vi.mock("@/components/brand/BrandLogo", () => ({ BrandLogo: () => null, BrandMark: () => null }));
 vi.mock("@/components/marketing/Reveal", () => ({ Reveal: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock("@/lib/employees/activation", () => ({ isInvitationToken: () => false, getInvitationAvailability: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: vi.fn() }));

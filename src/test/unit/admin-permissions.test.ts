@@ -185,7 +185,7 @@ describe("HR admin permissions", () => {
     const { saveAgency } = await import("../../lib/admin/agencies");
     await expect(updateAgencyManager({ id: "00000000-0000-0000-0000-000000000201", agencyId: "00000000-0000-0000-0000-000000000101", fullName: "Manager", isActive: false })).rejects.toThrow("Action non autorisee");
     await expect(setEmployeeAccess({ id: "00000000-0000-0000-0000-000000000201", isActive: false })).rejects.toThrow("Action non autorisee");
-    await expect(saveAgency({ name: "Agency", code: "A" })).rejects.toThrow("Action non autorisee");
+    await expect(saveAgency({ name: "Agency", code: "A", managingEntity: "smilebox" })).rejects.toThrow("Action non autorisee");
     expect(supabaseMocks.createAdminClient).not.toHaveBeenCalled();
   });
 

@@ -1,4 +1,4 @@
-# Délivrabilité des notifications MadajobPay
+# Délivrabilité des notifications TrioPay
 
 ## Diagnostic du 14 octobre 2026
 
@@ -51,3 +51,9 @@ Les recommandations de domaine et d'adresse de réponse nécessitent un choix de
 - [Resend — How to avoid Gmail's spam folder](https://resend.com/docs/knowledge-base/how-do-i-avoid-gmails-spam-folder) : cohérence des domaines et contenu simple.
 - [Resend — Why your emails are going to spam](https://resend.com/blog/why-your-emails-are-going-to-spam) : classement par le destinataire et diagnostic de réputation.
 - [Resend — Automatic plain text emails](https://resend.com/changelog/automatic-plain-text-emails) : génération automatique de la version texte.
+
+## Changement du 1er décembre 2026 : marque du groupe et entités
+
+Le produit s'appelle désormais TrioPay (anciennement MadajobPay ; le diagnostic ci-dessus a été réalisé sous l'ancien nom). Le nom d'expéditeur dépend de l'entité qui gère l'agence du destinataire (« Madajob · TrioPay », « Smilebox · TrioPay », « TrioPay »), l'adresse et le domaine d'envoi sont inchangés, et le corps HTML reçoit un bandeau et une signature en styles en ligne, toujours sans image, pixel de suivi ni ressource distante.
+
+Un changement de nom d'expéditeur et de gabarit peut modifier le classement par les messageries. Aucune mesure n'a été faite après ce changement : refaire le relevé (classement par message, `Authentication-Results`) avec un envoi de recette par entité après la livraison, et vérifier que le fournisseur accepte le séparateur « · » dans le nom affiché. Voir `docs/operations/managing-entities.md`.

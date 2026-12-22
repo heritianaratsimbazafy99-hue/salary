@@ -1,6 +1,8 @@
-# Salary / MadajobPay
+# Salary / TrioPay
 
 Application Next.js de diffusion de fiches internes issues d'une paie déjà validée. Rôles : salarié, responsable d'agence, RH, superadmin. Ne pas présenter ces fiches comme un moteur de calcul réglementaire.
+
+Plateforme avec laquelle le Groupe TRIO gère la paie de plusieurs sociétés clientes (anciennement « MadajobPay ») : chaque agence est gérée par Madajob ou Smilebox, ce qui détermine l'habillage et les textes vus par ses salariés (écran, PDF, emails), jamais leurs droits. Nom du produit, entités et couleurs : `src/lib/brand/brand.ts`. Voir `docs/operations/managing-entities.md` (attribution, modèle, ordre de livraison).
 
 Formats d’import standard, Airtel et Huawei : voir `docs/operations/native-payroll-formats.md` (feuilles sources, rapprochement par matricule, rubriques et contrôles).
 

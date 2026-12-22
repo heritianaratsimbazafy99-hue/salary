@@ -1,3 +1,5 @@
+import { PRODUCT_NAME } from "../brand/brand";
+
 export type AssistedAccessLinkCredentials = { identifier: string; ticket: string };
 const identifierPattern = /^MP-[0-9A-F]{16}$/;
 const ticketPattern = /^[a-f0-9]{64}$/;
@@ -20,5 +22,6 @@ export function buildAssistedAccessLink(appUrl: string, credentials: AssistedAcc
 }
 
 export function buildAssistedAccessWhatsAppMessage(link: string): string {
-  return `Voici votre lien individuel MadajobPay pour choisir votre mot de passe : ${link}\nIl est valable 2 heures après sa création et utilisable une seule fois. Ouvrez-le vous-même et gardez-le confidentiel. Les RH ne vous demanderont jamais votre mot de passe.`;
+  // Entity-neutral: the operator form does not know which agency the employee belongs to.
+  return `Voici votre lien individuel ${PRODUCT_NAME} pour choisir votre mot de passe : ${link}\nIl est valable 2 heures après sa création et utilisable une seule fois. Ouvrez-le vous-même et gardez-le confidentiel. Les RH ne vous demanderont jamais votre mot de passe.`;
 }

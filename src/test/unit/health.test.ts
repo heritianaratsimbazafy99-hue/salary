@@ -22,7 +22,7 @@ function createHealthClient(error: Error | null = null) {
 
 function stubResendEnv() {
   vi.stubEnv("RESEND_API_KEY", validResendApiKey);
-  vi.stubEnv("RESEND_FROM_EMAIL", "MadajobPay <no-reply@salary.example.com>");
+  vi.stubEnv("RESEND_FROM_EMAIL", "TrioPay <no-reply@salary.example.com>");
 }
 
 describe("GET /api/health", () => {

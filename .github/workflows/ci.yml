@@ -98,6 +98,7 @@ jobs:
           docker exec -i supabase_db_salary-platform psql -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/tests/payroll-email-delivery-safety.sql
           docker exec -i supabase_db_salary-platform psql -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/tests/assisted-access.sql
           docker exec -i supabase_db_salary-platform psql -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/tests/assisted-employee-payroll.sql
+          docker exec -i supabase_db_salary-platform psql -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/tests/agency-managing-entity.sql
 
       - name: Verify native assisted authentication contract
         run: node scripts/tests/assisted-auth-registry.mjs

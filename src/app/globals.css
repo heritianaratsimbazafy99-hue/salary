@@ -2,50 +2,61 @@
 
 @source inline("{bg-background,bg-muted,bg-primary,bg-surface,bg-surface-elevated,bg-accent,bg-success,bg-warning,bg-danger,bg-teal,bg-amber,text-foreground,text-muted-foreground,text-primary,text-primary-foreground,text-accent-foreground,text-success,text-warning,text-danger,text-teal,text-amber,border-border}");
 
-:root {
+:root,
+[data-brand="trio"] {
   /* ----------------------------------------------------------------------
-     Brand palette — anchored to the Madajob logo:
-     · primary  = the steel/navy blue (trust, the dominant action colour)
-     · accent   = the lime green (energy, "opportunity", positive money cues)
-     The landing layers two more vivid brand roles on top — a fresh teal that
-     bridges navy→lime, and a warm amber for the human, optimistic notes — so
-     the marketing surface reads colourful and alive without losing identity.
-     The app shell keeps the same crisp, near-white neutral base.
+     Brand system — one platform, three palettes.
+
+     The product belongs to Groupe TRIO, whose identity is the default theme:
+     · primary = TRIO blue (trust, the dominant action colour)
+     · accent  = TRIO green (growth, positive money cues)
+     · teal    = deep green bridging blue → green in gradients
+     · amber   = "terre", the warm human note of the group site
+
+     Each agency is run by one entity of the group. A `data-brand` attribute on
+     an ancestor (set per user in the app layouts, per document on a payslip)
+     swaps the palette for that entity's — see the blocks below. Components
+     only ever use the semantic roles, never a brand colour directly.
   ---------------------------------------------------------------------- */
-  --background: 210 38% 98%;
-  --foreground: 213 41% 14%;
-  --muted: 211 32% 93%;
-  --muted-foreground: 213 16% 43%;
-  --border: 214 28% 87%;
+  --background: 60 20% 98%;
+  --foreground: 202 53% 9%;
+  --muted: 80 12% 95%;
+  --muted-foreground: 198 12% 38%;
+  --border: 96 8% 87%;
   --surface: 0 0% 100%;
-  --surface-elevated: 210 44% 99%;
-  --primary: 206 64% 32%;
+  --surface-elevated: 60 24% 99%;
+  --primary: 205 100% 35%;
   --primary-foreground: 0 0% 100%;
-  --primary-strong: 209 70% 24%;
-  --accent: 83 60% 45%;
-  --accent-foreground: 95 70% 11%;
+  --primary-strong: 206 100% 26%;
+  --accent: 149 100% 33%;
+  --accent-foreground: 153 100% 9%;
   --success: 152 56% 37%;
   --warning: 38 92% 50%;
   --danger: 0 72% 53%;
 
-  /* Vivid brand roles — used to colour the marketing surface */
-  --teal: 188 78% 39%;
-  --teal-foreground: 188 80% 96%;
-  --amber: 32 95% 53%;
-  --amber-foreground: 28 80% 14%;
+  /* Vivid brand roles — colour the marketing surface and data tiles */
+  --teal: 152 100% 20%;
+  --teal-foreground: 146 60% 96%;
+  --amber: 15 61% 45%;
+  --amber-foreground: 14 70% 14%;
 
   /* Data-visualisation palette — brand-anchored, distinguishable without hue
      alone (paired with labels/patterns in every chart). */
-  --chart-1: 206 64% 32%;
-  --chart-2: 188 78% 39%;
-  --chart-3: 83 60% 45%;
-  --chart-4: 32 95% 53%;
+  --chart-1: 205 100% 35%;
+  --chart-2: 149 100% 33%;
+  --chart-3: 152 100% 20%;
+  --chart-4: 15 61% 45%;
   --chart-5: 0 72% 58%;
 
-  /* Deep brand surface used for hero / reassurance panels — logo navy */
-  --ink: 212 54% 11%;
-  --ink-foreground: 205 38% 96%;
-  --ink-muted: 205 22% 72%;
+  /* Deep brand surface used for hero / reassurance panels and the sidebar */
+  --ink: 202 53% 9%;
+  --ink-2: 201 46% 14%;
+  --ink-foreground: 60 20% 97%;
+  --ink-muted: 198 14% 72%;
+
+  /* Signature gradient: primary-strong → primary → end, lit by a corner glow */
+  --gradient-end: 164 100% 21%;
+  --gradient-glow: 205 100% 48%;
 
   /* Radius scale */
   --radius-sm: 0.5rem;
@@ -53,16 +64,104 @@
   --radius-lg: 1rem;
   --radius-xl: 1.5rem;
 
-  /* Elevation scale (tuned to the cool navy foreground) */
+  /* Elevation scale (tuned to the cool ink foreground) */
   --shadow-xs: 0 1px 2px hsl(var(--primary) / 0.06);
   --shadow-sm: 0 1px 3px hsl(var(--foreground) / 0.08), 0 1px 2px hsl(var(--foreground) / 0.04);
   --shadow-md: 0 10px 28px -14px hsl(var(--primary) / 0.22), 0 2px 6px -2px hsl(var(--foreground) / 0.08);
   --shadow-lg: 0 30px 64px -34px hsl(var(--primary) / 0.38), 0 10px 26px -14px hsl(var(--foreground) / 0.16);
-  --shadow-glow: 0 0 0 1px hsl(var(--primary) / 0.06), 0 24px 60px -28px hsl(var(--teal) / 0.5);
+  --shadow-glow: 0 0 0 1px hsl(var(--primary) / 0.06), 0 24px 60px -28px hsl(var(--accent) / 0.5);
 
-  --font-display: var(--font-sora, "Sora"), ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-inter, "Inter"), ui-sans-serif, system-ui, -apple-system,
+  --font-display: var(--font-bricolage, "Bricolage Grotesque"), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-archivo, "Archivo"), ui-sans-serif, system-ui, -apple-system,
     BlinkMacSystemFont, "Segoe UI", sans-serif;
+  /* Italic serif used for the emphasised word of a headline. */
+  --font-serif: var(--font-petrona, "Petrona"), ui-serif, Georgia, serif;
+}
+
+/* Madajob — steel blue and lime, from the Madajob logo. */
+[data-brand="madajob"] {
+  --background: 210 38% 98%;
+  --foreground: 213 41% 14%;
+  --muted: 211 32% 93%;
+  --muted-foreground: 213 16% 43%;
+  --border: 214 28% 87%;
+  --surface-elevated: 210 44% 99%;
+  --primary: 206 64% 32%;
+  --primary-strong: 209 70% 24%;
+  --accent: 83 60% 45%;
+  --accent-foreground: 95 70% 11%;
+  --teal: 188 78% 39%;
+  --teal-foreground: 188 80% 96%;
+  --amber: 32 95% 53%;
+  --amber-foreground: 28 80% 14%;
+  --chart-1: 206 64% 32%;
+  --chart-2: 188 78% 39%;
+  --chart-3: 83 60% 45%;
+  --chart-4: 32 95% 53%;
+  --ink: 212 54% 11%;
+  --ink-2: 212 50% 15%;
+  --ink-foreground: 205 38% 96%;
+  --ink-muted: 205 22% 72%;
+  --gradient-end: 188 70% 30%;
+  --gradient-glow: 188 78% 39%;
+  --shadow-glow: 0 0 0 1px hsl(var(--primary) / 0.06), 0 24px 60px -28px hsl(var(--teal) / 0.5);
+}
+
+/* Smilebox — warm paper, sun yellow and tangerine, forest green as the calm
+   note and cobalt kept for charts.
+   The action colour is a deepened tangerine so white text stays AA-legible. */
+[data-brand="smilebox"] {
+  --background: 39 58% 96%;
+  --foreground: 40 20% 8%;
+  --muted: 41 48% 91%;
+  --muted-foreground: 39 10% 34%;
+  --border: 40 30% 84%;
+  --surface-elevated: 40 60% 98%;
+  --primary: 21 96% 39%;
+  --primary-strong: 20 96% 30%;
+  --accent: 45 96% 48%;
+  --accent-foreground: 38 90% 12%;
+  --teal: 157 56% 27%;
+  --teal-foreground: 150 40% 96%;
+  --amber: 22 96% 48%;
+  --amber-foreground: 20 85% 12%;
+  --chart-1: 21 96% 39%;
+  --chart-2: 232 87% 54%;
+  --chart-3: 45 96% 48%;
+  --chart-4: 157 56% 27%;
+  --ink: 40 20% 6%;
+  --ink-2: 38 16% 11%;
+  --ink-foreground: 39 58% 95%;
+  --ink-muted: 40 18% 70%;
+  --gradient-end: 32 96% 40%;
+  --gradient-glow: 12 92% 44%;
+  --shadow-glow: 0 0 0 1px hsl(var(--primary) / 0.06), 0 24px 60px -28px hsl(var(--accent) / 0.55);
+  --font-serif: var(--font-instrument, "Instrument Serif"), ui-serif, Georgia, serif;
+}
+
+/* A brand boundary restates the inherited text colour for its subtree. In the
+   base layer, so a text utility on the same element still wins. */
+@layer base {
+  [data-brand] {
+    color: hsl(var(--foreground));
+  }
+}
+
+/* Brand-aware fragments (logo marks, signatures): the markup carries every
+   variant and the nearest brand boundary decides which one is rendered. */
+.brand-only-madajob,
+.brand-only-smilebox {
+  display: none;
+}
+
+[data-brand="madajob"] .brand-only-trio,
+[data-brand="smilebox"] .brand-only-trio {
+  display: none;
+}
+
+[data-brand="madajob"] .brand-only-madajob,
+[data-brand="smilebox"] .brand-only-smilebox {
+  display: contents;
 }
 
 @theme inline {
@@ -86,6 +185,7 @@
   --color-amber: hsl(var(--amber));
   --color-amber-foreground: hsl(var(--amber-foreground));
   --color-ink: hsl(var(--ink));
+  --color-ink-2: hsl(var(--ink-2));
   --color-ink-foreground: hsl(var(--ink-foreground));
   --color-ink-muted: hsl(var(--ink-muted));
   --color-chart-1: hsl(var(--chart-1));
@@ -101,6 +201,7 @@
 
   --font-display: var(--font-display);
   --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
 
   --shadow-soft: var(--shadow-md);
   --shadow-float: var(--shadow-lg);
@@ -130,16 +231,16 @@ body {
 /* Soft drifting colour mesh used behind hero / CTA panels. */
 .brand-mesh {
   background-image:
-    radial-gradient(42rem 30rem at 12% -8%, hsl(var(--teal) / 0.16), transparent 60%),
-    radial-gradient(38rem 30rem at 92% 4%, hsl(var(--accent) / 0.18), transparent 58%),
-    radial-gradient(50rem 40rem at 50% 120%, hsl(var(--primary) / 0.12), transparent 60%);
+    radial-gradient(42rem 30rem at 12% -8%, hsl(var(--primary) / 0.12), transparent 60%),
+    radial-gradient(38rem 30rem at 92% 4%, hsl(var(--accent) / 0.14), transparent 58%),
+    radial-gradient(50rem 40rem at 50% 120%, hsl(var(--primary) / 0.08), transparent 60%);
 }
 
 .brand-mesh-dark {
   background-image:
-    radial-gradient(40rem 30rem at 8% 0%, hsl(var(--teal) / 0.32), transparent 60%),
-    radial-gradient(34rem 28rem at 96% 12%, hsl(var(--accent) / 0.26), transparent 58%),
-    radial-gradient(46rem 36rem at 60% 120%, hsl(var(--primary) / 0.45), transparent 62%);
+    radial-gradient(40rem 30rem at 8% 0%, hsl(var(--primary) / 0.38), transparent 60%),
+    radial-gradient(34rem 28rem at 96% 12%, hsl(var(--accent) / 0.24), transparent 58%),
+    radial-gradient(46rem 36rem at 60% 120%, hsl(var(--primary) / 0.4), transparent 62%);
 }
 
 /* Hairline gradient used for animated connectors / dividers. */
@@ -370,6 +471,183 @@ body {
 }
 
 /* ----------------------------------------------------------------------------
+   Public site — Groupe TRIO editorial motion
+   Paper grid, masked headline lines, a word that rewrites itself, a statement
+   that inks in with the scroll, and payslip cards dealt between entities.
+---------------------------------------------------------------------------- */
+
+/* Faint ruled paper, fading out towards the edges. */
+.paper-grid {
+  background-image:
+    linear-gradient(hsl(var(--foreground) / 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--foreground) / 0.05) 1px, transparent 1px);
+  background-size: 4.5rem 4.5rem;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 28%, #000 25%, transparent 78%);
+}
+
+/* Headline lines rise out of a mask, one after the other. The padding keeps
+   descenders and the hand-drawn underline inside the mask. */
+.line-mask {
+  display: block;
+  overflow: hidden;
+  margin-bottom: -0.14em;
+  padding-bottom: 0.14em;
+}
+
+@keyframes line-rise {
+  from {
+    opacity: 0;
+    transform: translateY(105%) rotate(2deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.line-rise {
+  display: block;
+  transform-origin: left bottom;
+  animation: line-rise 1s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 120ms + 80ms);
+}
+
+/* Rotating word: every word shares one grid cell, so the widest reserves the
+   space and the headline never reflows. */
+.word-rotator {
+  display: inline-grid;
+}
+
+.word-rotator > span {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+  transition:
+    transform 0.75s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.45s ease,
+    filter 0.45s ease;
+}
+
+.word-rotator > span[data-state="idle"] {
+  opacity: 0;
+  transform: translateY(55%);
+  filter: blur(8px);
+}
+
+.word-rotator > span[data-state="past"] {
+  opacity: 0;
+  transform: translateY(-55%);
+  filter: blur(8px);
+}
+
+@keyframes squiggle-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.squiggle path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: squiggle-draw 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.3s forwards;
+}
+
+/* Statement inked in by the scroll. `--progress` (0→1) comes from JS, `--w` is
+   each word's position; without JS the text is fully inked. */
+.scroll-words {
+  --progress: 1;
+}
+
+.js .scroll-words {
+  --progress: 0;
+}
+
+.scroll-words > span {
+  opacity: clamp(0.14, calc((var(--progress) - var(--w, 0)) * var(--n, 12) + 0.14), 1);
+  transition: opacity 0.2s linear;
+}
+
+/* Two payslip cards on one stage: the inactive one tucks behind. */
+.swap-card {
+  transition:
+    opacity 0.55s ease,
+    transform 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.55s ease;
+}
+
+.swap-card[data-active="false"] {
+  opacity: 0;
+  transform: translate3d(5%, 4%, 0) rotate(3deg) scale(0.94);
+  filter: blur(3px);
+  pointer-events: none;
+}
+
+@keyframes cycle-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.cycle-progress {
+  animation: cycle-progress 5.2s linear both;
+}
+
+/* Section index ("01 — Le groupe"): mono-spaced figures on a hairline. */
+.section-index {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground));
+  font-variant-numeric: tabular-nums;
+}
+
+.section-index::before {
+  content: "";
+  width: 2.5rem;
+  height: 1px;
+  background: hsl(var(--accent));
+}
+
+/* Hairline that draws itself when its section is revealed. */
+.js [data-reveal] .draw-line,
+.js [data-reveal].draw-line {
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.15s;
+}
+
+.js [data-reveal][data-shown="true"] .draw-line,
+.js [data-reveal][data-shown="true"].draw-line {
+  transform: scaleX(1);
+}
+
+/* Entity cards lift and let their mark breathe on hover. */
+.entity-card {
+  transition:
+    transform 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.5s ease;
+}
+
+.entity-card:hover {
+  transform: translateY(-6px);
+  box-shadow: var(--shadow-lg);
+}
+
+.entity-card:hover .entity-mark {
+  transform: rotate(-6deg) scale(1.06);
+}
+
+.entity-mark {
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ----------------------------------------------------------------------------
    Marquee — quiet trust strip
 ---------------------------------------------------------------------------- */
 @keyframes marquee-scroll {
@@ -400,19 +678,19 @@ body {
   background-size: 22px 22px;
 }
 
-/* Signature navy → teal gradient for hero banners and the sidebar. */
+/* Signature brand gradient for hero banners and the sidebar. */
 .brand-gradient {
   background-image:
     radial-gradient(30rem 18rem at 100% 0%, hsl(var(--accent) / 0.28), transparent 60%),
-    radial-gradient(28rem 20rem at 0% 100%, hsl(var(--teal) / 0.35), transparent 62%),
-    linear-gradient(135deg, hsl(var(--primary-strong)), hsl(var(--primary)) 55%, hsl(188 70% 30%));
+    radial-gradient(28rem 20rem at 0% 100%, hsl(var(--gradient-glow) / 0.35), transparent 62%),
+    linear-gradient(135deg, hsl(var(--primary-strong)), hsl(var(--primary)) 55%, hsl(var(--gradient-end)));
 }
 
 @utility sidebar-surface {
   background-image:
-    radial-gradient(22rem 18rem at 0% 0%, hsl(var(--teal) / 0.22), transparent 60%),
+    radial-gradient(22rem 18rem at 0% 0%, hsl(var(--primary) / 0.34), transparent 60%),
     radial-gradient(20rem 22rem at 100% 100%, hsl(var(--accent) / 0.14), transparent 60%),
-    linear-gradient(180deg, hsl(var(--ink)), hsl(212 50% 15%));
+    linear-gradient(180deg, hsl(var(--ink)), hsl(var(--ink-2)));
 }
 
 .text-gradient {
@@ -576,5 +854,38 @@ details[open] .details-chevron {
 
   .hero-ring {
     stroke-dashoffset: 0;
+  }
+
+  .line-rise,
+  .cycle-progress {
+    animation: none !important;
+  }
+
+  .squiggle path {
+    animation: none !important;
+    stroke-dashoffset: 0;
+  }
+
+  .word-rotator > span,
+  .swap-card,
+  .entity-card,
+  .entity-mark {
+    transition: none !important;
+  }
+
+  .scroll-words > span {
+    opacity: 1 !important;
+    transition: none !important;
+  }
+
+  .js [data-reveal] .draw-line,
+  .js [data-reveal].draw-line {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .entity-card:hover,
+  .entity-card:hover .entity-mark {
+    transform: none;
   }
 }

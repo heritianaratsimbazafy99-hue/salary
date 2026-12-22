@@ -23,6 +23,7 @@ import { formatPeriod } from "@/components/ui/format";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Panel } from "@/components/ui/Surface";
 import { getCurrentAgencyScopedActor } from "@/lib/admin/auth";
+import { loadBrandScope } from "@/lib/brand/scope";
 import {
   AUTH_REQUIRED_ERROR_MESSAGE,
   FORBIDDEN_ERROR_MESSAGE,
@@ -134,6 +135,8 @@ export default async function ImportDetailPage({ params, searchParams }: PagePro
     previewRows.flatMap((row) => Object.keys(row.rawUnknownColumns)),
   );
   const mappedColumns = await loadMappedColumns(supabase, actor.agencyId, allUnknownColumns);
+  // Names the issuing entity in the announcement the manager copies; null (neutral wording) if unknown.
+  const issuer = (await loadBrandScope(supabase)).byAgency.get(actor.agencyId) ?? null;
   const unknownColumns = allUnknownColumns.filter((column) => !mappedColumns.has(column));
 
   const isPublished = ["PUBLISHED", "SUPERSEDED"].includes(payrollImport.status);
@@ -199,7 +202,7 @@ export default async function ImportDetailPage({ params, searchParams }: PagePro
               {summary.departedWithoutAccountCount ? <div><dt>Salariés partis non notifiés (sans compte)</dt><dd>{summary.departedWithoutAccountCount}</dd></div> : null}
             </dl> : <p className="mb-4 text-sm">Le résumé des notifications est temporairement indisponible.</p>}
             <div className="grid gap-4 md:grid-cols-2">
-              <ManualPayrollAnnouncement /><ResendInvitationsButton importId={payrollImport.id} />
+              <ManualPayrollAnnouncement entity={issuer} /><ResendInvitationsButton importId={payrollImport.id} />
               <RetryNotificationsButton importId={payrollImport.id} />
             </div>
           </Panel>

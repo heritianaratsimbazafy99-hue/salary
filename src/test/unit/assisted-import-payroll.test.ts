@@ -37,6 +37,11 @@ describe("assisted employee import and payroll", () => {
     expect(validateEmployeeIdentities(rows, [{ ...dossier("001"), email: "actual@example.test" }]).invalidRows).toHaveLength(1);
   });
   it("copies only a generic portal announcement", () => {
-    expect(buildManualPayrollAnnouncement("https://salary.example.test")).toBe("Les nouvelles fiches sont disponibles dans votre espace MadajobPay : https://salary.example.test/auth/login. Connectez-vous avec votre accès personnel.");
+    for (const entity of [undefined, null]) {
+      expect(buildManualPayrollAnnouncement("https://salary.example.test", entity)).toBe("Les nouvelles fiches sont disponibles dans votre espace TrioPay : https://salary.example.test/auth/login. Connectez-vous avec votre accès personnel.");
+    }
+  });
+  it.each([["madajob", "Madajob"], ["smilebox", "Smilebox"]] as const)("names %s in the announcement when the agency is known", (entity, name) => {
+    expect(buildManualPayrollAnnouncement("https://salary.example.test/manager", entity)).toBe(`Les nouvelles fiches émises par ${name} sont disponibles dans votre espace TrioPay : https://salary.example.test/auth/login. Connectez-vous avec votre accès personnel.`);
   });
 });

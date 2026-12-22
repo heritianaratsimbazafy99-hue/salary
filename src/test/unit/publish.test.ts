@@ -61,6 +61,7 @@ vi.mock("@/lib/notifications/resend-server", () => ({
 type PublishTableRow = Record<string, unknown>;
 
 type PublishTestDb = {
+  agencies: PublishTableRow[];
   agency_employee_change_requests: PublishTableRow[];
   profiles: PublishTableRow[];
   agency_memberships: PublishTableRow[];
@@ -75,6 +76,7 @@ type PublishTestDb = {
 
 function createPublishDb(): PublishTestDb {
   return {
+    agencies: [],
     agency_employee_change_requests: [],
     agency_memberships: [],
     employee_invitations: [],
@@ -1116,6 +1118,49 @@ describe("POST /api/imports/:importId/publish after the transaction commits", ()
     expect(notificationMocks.sendPayslipPublishedEmail).toHaveBeenCalledWith(expect.objectContaining({
       invitationToken: expect.any(String), periodStart: "2026-06-01", hasEarlierPayslips: hasEarlier,
     }));
+  });
+
+  it.each([
+    ["smilebox", "smilebox"],
+    ["madajob", "madajob"],
+    ["unknown", undefined],
+  ] as const)("brands every notification with the entity of its own agency, read once: %s", async (stored, expected) => {
+    const { db } = createAuthorizedPublishClient();
+    seedPublishImport(db);
+    seedLinkedEmployee(db);
+    // Another agency run by another entity must never leak into this publication.
+    db.agencies.push({ id: OTHER_AGENCY_ID, managing_entity: stored === "smilebox" ? "madajob" : "smilebox" }, { id: AGENCY_ID, managing_entity: stored });
+    const adminClient = createAdminPublishClient(db);
+    adminMocks.createAdminClient.mockReturnValue(adminClient);
+
+    const response = await POST(createPublishRequest(), createPublishContext(IMPORT_ID));
+
+    expect(response.status).toBe(200);
+    const message = notificationMocks.sendPayslipPublishedEmail.mock.calls[0][0];
+    expect(message.entity).toBe(expected);
+    // The provider key identifies the notification only, never its rendering.
+    expect(message.idempotencyKey).toBe(`payslip-notification/${db.notifications[0].id}`);
+    expect(adminClient.from.mock.calls.filter(([table]) => (table as string) === "agencies")).toHaveLength(1);
+  });
+
+  it("publishes and notifies under the group brand when the entity cannot be read", async () => {
+    const { db } = createAuthorizedPublishClient();
+    seedPublishImport(db);
+    seedLinkedEmployee(db);
+    const adminClient = createAdminPublishClient(db);
+    const from = adminClient.from.getMockImplementation()!;
+    adminClient.from.mockImplementation((table) => {
+      if ((table as string) === "agencies") throw new Error("column agencies.managing_entity does not exist");
+      return from(table);
+    });
+    adminMocks.createAdminClient.mockReturnValue(adminClient);
+
+    const response = await POST(createPublishRequest(), createPublishContext(IMPORT_ID));
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ data: { emailSentCount: 1, deliveryIncomplete: false } });
+    expect(notificationMocks.sendPayslipPublishedEmail.mock.calls[0][0]).not.toHaveProperty("entity");
+    expect(db.notifications[0]).toMatchObject({ status: "SENT" });
   });
 
   it("restores the previous invitation token when the provider definitely rejects the new one", async () => {

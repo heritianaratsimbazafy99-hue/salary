@@ -5,7 +5,7 @@ import { Resend } from "resend";
 
 import { publicEnv } from "@/lib/env.public";
 import { serverEnv } from "@/lib/env.server";
-import { buildEmployeeActivationEmail, buildPayslipPublishedEmail } from "@/lib/notifications/resend";
+import { brandedSender, buildEmployeeActivationEmail, buildPayslipPublishedEmail, type EmailEntity } from "@/lib/notifications/resend";
 
 const DEFAULT_APP_URL = "http://localhost:3000";
 const DELIVERY_ERROR = "Le fournisseur email a refusé l'envoi.";
@@ -22,6 +22,8 @@ export type SendPayslipPublishedEmailInput = {
   periodStart?: string;
   /** Invitation wording: false only when this is the employee's first payslip. */
   hasEarlierPayslips?: boolean;
+  /** Entity that runs the employee's agency; omitted or null uses the group brand. */
+  entity?: EmailEntity;
 };
 export type EmailDeliveryResult = {
   data: { id: string } | null;
@@ -32,15 +34,24 @@ export class EmailDeliveryError extends Error {
   constructor(readonly deliveryUnconfirmed = false, readonly quotaExceeded = false) { super(DELIVERY_ERROR); }
 }
 
+/**
+ * Verified sender address under the display name of the issuing entity
+ * ("Smilebox · TrioPay"), or of the product alone for group-wide messages.
+ */
+function sender(entity: EmailEntity) {
+  return brandedSender(serverEnv.RESEND_FROM_EMAIL, entity);
+}
+
 function publishedMessage(input: SendPayslipPublishedEmailInput) {
   return {
-    from: serverEnv.RESEND_FROM_EMAIL,
+    from: sender(input.entity),
     to: input.to,
     ...buildPayslipPublishedEmail({
       employeeName: input.employeeName,
       invitationToken: input.invitationToken,
       periodStart: input.periodStart,
       hasEarlierPayslips: input.hasEarlierPayslips,
+      entity: input.entity,
       appUrl: publicEnv.NEXT_PUBLIC_APP_URL ?? DEFAULT_APP_URL,
     }),
   };
@@ -63,10 +74,10 @@ export async function sendPayslipPublishedEmail(input: SendPayslipPublishedEmail
   return sendWithRetry(() => resend.emails.send(message, requestOptions(idempotencyKey)));
 }
 
-export async function sendEmployeeActivationEmail(input: { to: string; confirmationUrl: string }) {
-  const email = buildEmployeeActivationEmail({ confirmationUrl: input.confirmationUrl });
+export async function sendEmployeeActivationEmail(input: { to: string; confirmationUrl: string; entity?: EmailEntity }) {
+  const email = buildEmployeeActivationEmail({ confirmationUrl: input.confirmationUrl, entity: input.entity });
   const resend = client();
-  const message = { from: serverEnv.RESEND_FROM_EMAIL, to: input.to, ...email };
+  const message = { from: sender(input.entity), to: input.to, ...email };
   const idempotencyKey = requestKey("activation", message);
   return sendWithRetry(() => resend.emails.send(message, requestOptions(idempotencyKey)));
 }
@@ -81,6 +92,11 @@ export async function sendEmployeeActivationEmail(input: { to: string; confirmat
  * replay a batch and resend the other recipients of the original lot. Duplicate
  * protection for notifications already handed to the provider is enforced by the
  * caller's journal (see `EMAIL_SEND_IN_PROGRESS` in lib/payroll/publish.ts).
+ *
+ * The rendered message (sender name, wording, layout) is part of the payload a
+ * provider key is bound to. Changing it never changes an explicit key: a key
+ * the provider already holds then answers `invalid_idempotent_request`, which
+ * is reported as unconfirmed, never as a new send.
  */
 export async function sendPayslipPublishedEmails(inputs: SendPayslipPublishedEmailInput[]): Promise<EmailDeliveryResult[]> {
   if (!inputs.length) return [];
@@ -161,13 +177,18 @@ export type HrNotificationEmail = {
   html: string;
   idempotencyKey: string;
   attachments?: Array<{ filename: string; content: string }>;
+  /** Sender display name only; the caller renders `html` with the same entity. */
+  entity?: EmailEntity;
 };
 
-/** HR alerts and reports. The caller supplies a stable idempotency key per logical delivery. */
+/**
+ * HR alerts and reports (group brand), and employee messages rendered by their
+ * caller. The caller supplies a stable idempotency key per logical delivery.
+ */
 export async function sendHrNotificationEmail(input: HrNotificationEmail) {
   const resend = client();
   const message = {
-    from: serverEnv.RESEND_FROM_EMAIL, to: input.to, subject: input.subject, html: input.html,
+    from: sender(input.entity), to: input.to, subject: input.subject, html: input.html,
     ...(input.attachments ? { attachments: input.attachments.map((file) => ({ filename: file.filename, content: Buffer.from(file.content, "utf8") })) } : {}),
   };
   return sendWithRetry(() => resend.emails.send(message, requestOptions(requestKey("hr-notification", input.idempotencyKey))));

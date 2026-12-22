@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AgencyScopedActor } from "@/lib/admin/auth";
 import { assertCanManagePayrollForAgency } from "@/lib/admin/permissions";
 import { InvitationCooldownError, upsertPendingEmployeeInvitation } from "@/lib/employees/linking";
+import { loadAgencyManagingEntity } from "@/lib/notifications/resend";
 import { EMAIL_DELIVERY_UNCONFIRMED, sendPayslipPublishedEmail, sendPayslipPublishedEmails } from "@/lib/notifications/resend-server";
 
 type Client = Pick<SupabaseClient, "from">;
@@ -40,6 +41,8 @@ export async function resendImportInvitations(input: {
   const { data: agency, error: agencyError } = await admin.from("agencies")
     .select("is_active").eq("id", agencyId).single();
   if (agencyError || !agency?.is_active) throw new InvitationImportConflictError();
+  // Separate best-effort read: branding must never turn into an agency error.
+  const entity = await loadAgencyManagingEntity(admin, agencyId);
 
   const employeeIds = new Set<string>();
   for (let offset = 0; ; offset += 500) {
@@ -106,6 +109,7 @@ export async function resendImportInvitations(input: {
   const messages = prepared.map(({ email, fullName, hasEarlierPayslips: earlier, invitation }) => ({
     to: email, employeeName: fullName, invitationToken: invitation.token, periodStart,
     ...(earlier === undefined ? {} : { hasEarlierPayslips: earlier }),
+    ...(entity ? { entity } : {}),
   }));
   const responses = input.sendEmail
     ? await Promise.all(messages.map(async (message) => {

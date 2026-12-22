@@ -23,7 +23,7 @@ test("login exposes one meaningful h1 on mobile and desktop", async ({ page }) =
     await page.goto("/auth/login");
     const heading = page.getByRole("heading", { level: 1 });
     await expect(heading).toHaveCount(1);
-    await expect(heading).toHaveText("Connexion à MadajobPay");
+    await expect(heading).toHaveText("Connexion à TrioPay");
     await expect(heading).toBeVisible();
     await expectNoDocumentOverflow(page);
   }

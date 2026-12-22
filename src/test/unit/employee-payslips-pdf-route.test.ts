@@ -9,7 +9,7 @@ vi.mock("@/lib/payslips/pdf", () => ({ PdfExportError: class extends Error {}, r
 
 import { GET } from "@/app/api/employee/payslips/[payslipId]/pdf/route";
 
-const payslip = { id: "owned-id", periodStart: "2026-06-01" };
+const payslip = { id: "owned-id", periodStart: "2026-06-01", managingEntity: "smilebox" };
 const request = new Request("https://salary.example/api/employee/payslips/owned-id/pdf");
 const context = (payslipId: string) => ({ params: Promise.resolve({ payslipId }) });
 
@@ -28,6 +28,8 @@ describe("employee PDF access", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(response.headers.get("content-disposition")).toContain("2026-06-01.pdf");
     expect(await response.text()).toBe("%PDF-1.7");
+    // The issuer resolved with the payslip reaches the renderer untouched.
+    expect(mocks.render).toHaveBeenCalledWith(expect.objectContaining({ id: "owned-id", managingEntity: "smilebox" }));
     expect(mocks.render).toHaveBeenCalledWith(payslip);
   });
 

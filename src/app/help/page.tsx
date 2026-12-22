@@ -30,6 +30,7 @@ import { buttonClasses } from "@/components/ui/Button";
 import { Callout, IconTile, Panel } from "@/components/ui/Surface";
 import type { Tone } from "@/components/ui/tones";
 import { getCurrentActor } from "@/lib/admin/auth";
+import { PRODUCT_NAME } from "@/lib/brand/brand";
 import type { AppRole } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
@@ -129,7 +130,7 @@ function GuideArticle({ role }: { role: AppRole | null }) {
 
   return (
     <article className="flex flex-col gap-6 text-foreground sm:gap-8">
-      <PageHeader eyebrow="MadajobPay" title="Guide d’utilisation" icon={BookOpen} description="Vos fiches internes, de leur publication à leur consultation.">
+      <PageHeader eyebrow={PRODUCT_NAME} title="Guide d’utilisation" icon={BookOpen} description="Vos fiches internes, de leur publication à leur consultation.">
         <nav aria-label="Sommaire du guide" className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
           {toc.map((item) => (
             <a
@@ -159,7 +160,7 @@ function GuideArticle({ role }: { role: AppRole | null }) {
           Si aucun email n’arrive, vérifiez les indésirables et l’adresse saisie. Une invitation est valable 14 jours ; votre responsable peut la renvoyer. Un renvoi remplace l’ancien lien.
         </Callout>
         <Callout icon={KeyRound} tone="teal">
-          Vous n’utilisez pas d’email ? Votre agence peut vous remettre un identifiant MadajobPay. Choisissez alors « J’ai un identifiant MadajobPay » sur la page de connexion. En cas de mot de passe oublié, présentez-vous à votre agence.
+          Vous n’utilisez pas d’email ? Votre agence peut vous remettre un identifiant {PRODUCT_NAME}. Choisissez alors « J’ai un identifiant {PRODUCT_NAME} » sur la page de connexion. En cas de mot de passe oublié, présentez-vous à votre agence.
         </Callout>
       </section>
 

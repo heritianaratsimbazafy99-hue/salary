@@ -118,6 +118,17 @@ describe("POST import invitation resend", () => {
     expect(mocks.send.mock.calls[0][0]).toMatchObject({ periodStart: "2026-11-01", hasEarlierPayslips: hasEarlier });
   });
 
+  it.each([["smilebox", "smilebox"], ["madajob", "madajob"], [undefined, undefined]] as const)("brands resent invitations with the agency's entity (%s), read once", async (stored, expected) => {
+    const { db, client } = database();
+    if (stored) db.agencies[0].managing_entity = stored;
+    db.payroll_import_rows.push({ id: "row-2", agency_id: AGENCY, import_id: IMPORT, employee_id: "EMP-2" });
+    db.employees.push({ agency_id: AGENCY, employee_id: "EMP-2", email: "second@example.com", full_name: "Second Worker", is_active: true, profile_id: null });
+    await expect((await request()).json()).resolves.toEqual({ data: { sent: 2, failed: 0, skipped: 0, unconfirmed: 0 } });
+    expect(mocks.send.mock.calls.map((call) => call[0].entity)).toEqual([expected, expected]);
+    // One is_active check plus one entity read, whatever the number of recipients.
+    expect(client.from.mock.calls.filter(([table]) => table === "agencies")).toHaveLength(2);
+  });
+
   it("durably throttles repeated sends, including invitations created at initial publication", async () => {
     const { db } = database();
     db.employee_invitations[0].updated_at = new Date().toISOString();

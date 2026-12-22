@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { KeyRound, LifeBuoy, Mail } from "lucide-react";
 
+import { PRODUCT_NAME } from "@/lib/brand/brand";
+
 type LoginMode = "email" | "password";
 
 const MODES: Array<{ mode: LoginMode; href: string; title: string; detail: string; icon: typeof Mail }> = [
@@ -14,7 +16,7 @@ const MODES: Array<{ mode: LoginMode; href: string; title: string; detail: strin
   {
     mode: "password",
     href: "/auth/employee/login",
-    title: "J’ai un identifiant MadajobPay",
+    title: `J’ai un identifiant ${PRODUCT_NAME}`,
     detail: "Identifiant remis par l’agence et mot de passe",
     icon: KeyRound,
   },

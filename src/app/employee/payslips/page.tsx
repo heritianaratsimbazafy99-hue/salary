@@ -16,6 +16,7 @@ import {
   AUTH_REQUIRED_ERROR_MESSAGE,
   FORBIDDEN_ERROR_MESSAGE,
 } from "@/lib/admin/permissions";
+import { brandDisplayName, brandKeyFor } from "@/lib/brand/brand";
 import { loadEmployeePayslips, type EmployeePayslip } from "@/lib/payslips/employee";
 import { createClient } from "@/lib/supabase/server";
 import styles from "./page.module.css";
@@ -113,8 +114,10 @@ export default async function EmployeePayslipsPage({
                   <PrintPayslipButton />
                 </div>
               </div>
+              {/* The document is branded by its own issuer, not by the surrounding space. */}
               <PayslipView
                 {...selectedPayslip}
+                managingEntity={selectedPayslip.managingEntity}
                 comparison={
                   previous && previous.netAmount > 0
                     ? {
@@ -181,6 +184,9 @@ function NetTrend({ payslips, selectedId }: { payslips: EmployeePayslip[]; selec
 
 function PayslipHistory({ payslips, selectedId }: { payslips: EmployeePayslip[]; selectedId: string }) {
   const maxNet = Math.max(1, ...payslips.map((payslip) => payslip.netAmount));
+  // Payslips issued by different entities of the group: each row then names and
+  // wears its own issuer. With a single issuer the space already carries it.
+  const mixedIssuers = new Set(payslips.map((payslip) => payslip.managingEntity)).size > 1;
 
   return (
     <Panel
@@ -196,7 +202,7 @@ function PayslipHistory({ payslips, selectedId }: { payslips: EmployeePayslip[];
         {payslips.map((payslip) => {
           const isSelected = payslip.id === selectedId;
           return (
-            <li key={payslip.id}>
+            <li data-brand={mixedIssuers ? brandKeyFor(payslip.managingEntity) : undefined} key={payslip.id}>
               <Link
                 aria-current={isSelected ? "page" : undefined}
                 className={`group flex min-h-11 items-center gap-3 rounded-2xl border px-3 py-3 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
@@ -210,6 +216,12 @@ function PayslipHistory({ payslips, selectedId }: { payslips: EmployeePayslip[];
                 <MonthTile isoDate={payslip.periodStart} active={isSelected} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{payslip.periodLabel}</span>
+                  {mixedIssuers ? (
+                    <span className="block truncate text-xs font-semibold text-primary">
+                      Émise par {payslip.managingEntity ? "" : "le "}
+                      {brandDisplayName(payslip.managingEntity)}
+                    </span>
+                  ) : null}
                   <span className="block truncate text-xs text-muted-foreground">
                     Publiée le {formatDate(payslip.publishedAt)}{isSelected ? " · Fiche affichée" : " · Consulter"}
                   </span>

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getCurrentActor } from "@/lib/admin/auth";
 import { AUTH_REQUIRED_ERROR_MESSAGE, FORBIDDEN_ERROR_MESSAGE } from "@/lib/admin/permissions";
-import { buildPayrollTemplate } from "@/lib/payroll/template";
+import { buildPayrollTemplate, PAYROLL_TEMPLATE_FILENAME } from "@/lib/payroll/template";
 
 export const runtime = "nodejs";
 
@@ -15,7 +15,7 @@ export async function GET() {
     return new NextResponse(await buildPayrollTemplate(), {
       headers: {
         "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "content-disposition": 'attachment; filename="modele-paie-madajobpay.xlsx"',
+        "content-disposition": `attachment; filename="${PAYROLL_TEMPLATE_FILENAME}"`,
         "cache-control": "private, no-store",
         "x-content-type-options": "nosniff",
       },

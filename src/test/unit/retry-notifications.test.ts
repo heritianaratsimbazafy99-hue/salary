@@ -80,6 +80,20 @@ describe("safe manual notification recovery", () => {
       periodStart: "2026-11-01",
     });
   });
+  it.each(["madajob", "smilebox"])("brands a retried notification as %s without changing its provider key", async (entity) => {
+    const { input, rows } = fixture(3); rows.agencies[0].managing_entity = entity;
+    const from = vi.spyOn(input.readSupabase as unknown as { from: (table: string) => unknown }, "from");
+    expect(await retryImportNotifications(input)).toMatchObject({ sent: 3 });
+    for (const [message] of mocks.send.mock.calls) expect(message.entity).toBe(entity);
+    expect(mocks.send.mock.calls[0][0].idempotencyKey).toBe(`payslip-notification/notification-0/retry-${Date.parse(FAILED_AT)}`);
+    // The entity is read once per retry, not once per recipient (the other read checks is_active).
+    expect(from.mock.calls.filter(([table]) => table === "agencies")).toHaveLength(2);
+  });
+  it("retries under the group brand when the agency has no readable entity", async () => {
+    const { input, rows } = fixture(); rows.agencies[0].managing_entity = "unknown";
+    expect(await retryImportNotifications(input)).toMatchObject({ sent: 1 });
+    expect(mocks.send.mock.calls[0][0]).not.toHaveProperty("entity");
+  });
   it("leaves the failed notification recoverable when Auth proof has moved to a new mailbox", async () => {
     const { input } = fixture(); mocks.deliveryAllowed.mockResolvedValue(false);
     expect(await retryImportNotifications(input)).toMatchObject({ sent: 0, failed: 1 });
