@@ -17,11 +17,13 @@ import {
   parsePageNumber,
   parseTrackingFilter,
   parseTrackingRows,
+  trackingExportTable,
   TrackingForbiddenError,
   type TrackingRow,
 } from "@/lib/payroll/publication-tracking";
 
 const MIGRATION = "supabase/migrations/20261202090000_payroll_publication_tracking.sql";
+const TRACKING_RPC = "supabase/migrations/20261222125300_payroll_tracking_scope_plan.sql";
 
 function dbRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -120,17 +122,81 @@ describe("publication tracking rows", () => {
 });
 
 describe("publication tracking loading", () => {
-  it("passes the scope to the RPC and reports truncation", async () => {
-    const rpc = vi.fn().mockResolvedValue({ data: Array.from({ length: 5001 }, () => dbRow()), error: null });
-    const result = await loadPublicationTracking({ rpc } as never, { agencyId: "a", periodStart: "2026-11-01", periodEnd: "2026-11-30" });
-    expect(rpc).toHaveBeenCalledWith("payroll_publication_tracking", { p_import_id: null, p_agency_id: "a", p_period_start: "2026-11-01", p_period_end: "2026-11-30" });
-    expect(result.rows).toHaveLength(5000);
-    expect(result.truncated).toBe(true);
+  type TrackingPage = {
+    data: ReturnType<typeof dbRow>[] | null;
+    count: number | null;
+    error: { code: string } | null;
+  };
+
+  function trackingClient(count: number, maxRows = 1000) {
+    const data = Array.from({ length: count }, (_, i) => dbRow({
+      employee_id: `employee-${i}`,
+      matricule: `A-${String(i).padStart(4, "0")}`,
+      notification_status: i === 1000 ? "FAILED" : "SENT",
+    }));
+    const range = vi.fn(async (from: number, to: number): Promise<TrackingPage> => ({
+      data: data.slice(from, Math.min(from + maxRows, to + 1)),
+      count,
+      error: null,
+    }));
+    const order = vi.fn().mockReturnThis();
+    const rpc = vi.fn().mockReturnValue({ order, range });
+    return { client: { rpc }, rpc, order, range };
+  }
+
+  it("preserves scope, order, filters and both export formats beyond the first 1000 recipients", async () => {
+    const { client, rpc, order, range } = trackingClient(1001);
+    const result = await loadPublicationTracking(client, { agencyId: "a", periodStart: "2026-11-01", periodEnd: "2026-11-30" });
+    expect(range.mock.calls).toEqual([[0, 999], [1000, 1999]]);
+    for (let page = 1; page <= 2; page++) {
+      expect(rpc).toHaveBeenNthCalledWith(page, "payroll_publication_tracking", {
+        p_import_id: null, p_agency_id: "a", p_period_start: "2026-11-01", p_period_end: "2026-11-30",
+      }, { count: "exact" });
+    }
+    const sort = [["period_start", { ascending: false }], ["agency_name"], ["full_name"], ["matricule"], ["import_id"]];
+    expect(order.mock.calls).toEqual([...sort, ...sort]);
+    expect(result.truncated).toBe(false);
+    expect(result.rows).toHaveLength(1001);
+    expect(filterTrackingRows(result.rows, "failed").map((row) => row.matricule)).toEqual(["A-1000"]);
+    expect(buildTrackingCsv(result.rows).trimEnd().split("\n").at(-1)).toContain("A-1000");
+    expect(trackingExportTable(result.rows).rows.at(-1)).toContain("A-1000");
   });
 
-  it("turns a database refusal into a forbidden error", async () => {
-    const rpc = vi.fn().mockResolvedValue({ data: null, error: { code: "42501", message: "forbidden" } });
-    await expect(loadPublicationTracking({ rpc } as never, { importId: "i" })).rejects.toBeInstanceOf(TrackingForbiddenError);
+  it.each([0, 1000, 5000, 5001])("handles an exact RPC count of %i", async (count) => {
+    const { client, range } = trackingClient(count);
+    const { rows, truncated } = await loadPublicationTracking(client, { importId: "i" });
+    expect(rows).toHaveLength(Math.min(5000, count));
+    expect(truncated).toBe(count > 5000);
+    expect(range).toHaveBeenCalledTimes(Math.max(1, Math.ceil(rows.length / 1000)));
+  });
+
+  it("advances by the actual number of rows when PostgREST caps responses below 1000", async () => {
+    const { client } = trackingClient(1201, 500);
+    const { rows } = await loadPublicationTracking(client, { importId: "i" });
+    expect(rows.map((row) => row.employeeId)).toEqual(Array.from({ length: 1201 }, (_, i) => `employee-${i}`));
+  });
+
+  it("aborts when a later request loses access instead of returning a partial export", async () => {
+    const { client, range } = trackingClient(1001);
+    range.mockResolvedValueOnce({ data: [dbRow()], count: 1001, error: null })
+      .mockResolvedValueOnce({ data: null, count: null, error: { code: "42501" } });
+    await expect(loadPublicationTracking(client, { importId: "i" })).rejects.toBeInstanceOf(TrackingForbiddenError);
+  });
+
+  it("keeps distinct publications for the same employee", async () => {
+    const { client, range } = trackingClient(2);
+    range.mockResolvedValueOnce({ data: [dbRow({ import_id: "i1" }), dbRow({ import_id: "i2" })], count: 2, error: null });
+    const { rows } = await loadPublicationTracking(client, { agencyId: "a" });
+    expect(rows.map((row) => row.importId)).toEqual(["i1", "i2"]);
+  });
+
+  it("rejects inconsistent pages instead of duplicating or silently losing rows", async () => {
+    const { client, range } = trackingClient(2);
+    for (const secondPage of [{ data: [], count: 2 }, { data: [dbRow()], count: 2 }, { data: [], count: 1 }]) {
+      range.mockResolvedValueOnce({ data: [dbRow()], count: 2, error: null })
+        .mockResolvedValueOnce({ ...secondPage, error: null });
+      await expect(loadPublicationTracking(client, { importId: "i" })).rejects.toThrow(/a changé/);
+    }
   });
 });
 
@@ -138,7 +204,8 @@ describe("publication tracking contracts", () => {
   const sql = readFileSync(path.join(process.cwd(), MIGRATION), "utf8");
 
   it("recognises departed employees with the exact journaled reason", () => {
-    expect(sql).toContain(`v_departed_reason constant text := '${NOTIFICATION_FAILURE_REASONS.departedWithoutAccount}'`);
+    const rpc = readFileSync(path.join(process.cwd(), TRACKING_RPC), "utf8");
+    expect(rpc).toContain(`v_departed_reason constant text := '${NOTIFICATION_FAILURE_REASONS.departedWithoutAccount}'`);
   });
 
   it("keeps the consultation journal private and free of IP or pay data", () => {

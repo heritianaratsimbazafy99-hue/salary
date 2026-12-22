@@ -15,6 +15,7 @@ export const TRACKING_FILTERS = ["all", "failed", "not_activated", "not_viewed"]
 export const TRACKING_PAGE_SIZE = 50;
 /** The RPC returns at most this many rows plus one, to detect truncation. */
 export const TRACKING_ROW_LIMIT = 5000;
+const TRACKING_BATCH_SIZE = 1000;
 
 export type NotificationStatus = (typeof NOTIFICATION_STATUSES)[number];
 export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
@@ -99,18 +100,43 @@ export async function loadPublicationTracking(
   supabase: Pick<SupabaseClient, "rpc">,
   query: TrackingQuery,
 ): Promise<{ rows: TrackingRow[]; truncated: boolean }> {
-  const { data, error } = await supabase.rpc("payroll_publication_tracking", {
+  const args = {
     p_import_id: query.importId ?? null,
     p_agency_id: query.agencyId ?? null,
     p_period_start: query.periodStart ?? null,
     p_period_end: query.periodEnd ?? null,
-  });
-  if (error) {
-    if (error.code === "42501") throw new TrackingForbiddenError();
-    throw new Error("Impossible de charger le suivi des fiches.");
-  }
-  const rows = parseTrackingRows(data);
-  return { rows: rows.slice(0, TRACKING_ROW_LIMIT), truncated: rows.length > TRACKING_ROW_LIMIT };
+  };
+  const rows: TrackingRow[] = [];
+  const seen = new Set<string>();
+  let total: number | undefined;
+  do {
+    // Match the RPC's order before applying the inclusive PostgREST range.
+    // Its exact count includes the overflow row even when max_rows caps each response.
+    const { data, error, count } = await supabase
+      .rpc("payroll_publication_tracking", args, { count: "exact" })
+      .order("period_start", { ascending: false })
+      .order("agency_name")
+      .order("full_name")
+      .order("matricule")
+      .order("import_id")
+      .range(rows.length, Math.min(rows.length + TRACKING_BATCH_SIZE, TRACKING_ROW_LIMIT) - 1);
+    if (error?.code === "42501") throw new TrackingForbiddenError();
+    if (error || count === null || !Number.isInteger(count) || !Array.isArray(data)) {
+      throw new Error("Impossible de charger le suivi des fiches.");
+    }
+    // Never export partial results if a publication changes between requests.
+    total ??= count;
+    if (count !== total || rows.length + data.length > total || (!data.length && rows.length < total)) {
+      throw new Error("Le suivi des fiches a changé. Réessayez.");
+    }
+    for (const row of parseTrackingRows(data)) {
+      const key = `${row.importId}:${row.employeeId}`;
+      if (seen.has(key)) throw new Error("Le suivi des fiches a changé. Réessayez.");
+      seen.add(key);
+      rows.push(row);
+    }
+  } while (rows.length < Math.min(total, TRACKING_ROW_LIMIT));
+  return { rows, truncated: total > TRACKING_ROW_LIMIT };
 }
 
 export function parseTrackingFilter(value: unknown): TrackingFilter {
