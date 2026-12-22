@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   Activity, BarChart3, BookOpen, Building2, CalendarDays, CalendarRange, Contact, Download, Eye, FileText, FileUp, IdCard, KeyRound,
-  LayoutDashboard, MessageSquareText, MoreHorizontal, Network, ScrollText, UserCheck, Users, UsersRound, X,
+  LayoutDashboard, MailCheck, MessageSquareText, MoreHorizontal, Network, ScrollText, UserCheck, Users, UsersRound, X,
 } from "lucide-react";
 
 import type { AppRole } from "@/lib/roles";
@@ -31,6 +31,7 @@ const HR_LINKS: NavLink[] = [
 ];
 const PAYROLL_LINKS: NavLink[] = [
   { href: "/hr/payroll-validations", label: "Validations de paie", short: "Validations", icon: UserCheck },
+  { href: "/hr/payroll-tracking", label: "Suivi des envois", short: "Suivi", icon: MailCheck },
   { href: "/hr/analytics", label: "Analyses", icon: BarChart3 },
   { href: "/hr/exports", label: "Exports", icon: Download },
 ];

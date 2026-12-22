@@ -4,6 +4,7 @@ import { AUTH_REQUIRED_ERROR_MESSAGE, FORBIDDEN_ERROR_MESSAGE } from "@/lib/admi
 import { apiError } from "@/lib/errors";
 import { loadEmployeePayslips } from "@/lib/payslips/employee";
 import { PdfExportError, renderEmployeePayslipPdf } from "@/lib/payslips/pdf";
+import { recordPayslipView } from "@/lib/payslips/views";
 import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -24,6 +25,7 @@ export async function GET(
     }
 
     const pdf = await renderEmployeePayslipPdf(payslip);
+    await recordPayslipView(supabase, payslip.id);
     return new NextResponse(new Uint8Array(pdf), {
       headers: {
         "content-type": "application/pdf",

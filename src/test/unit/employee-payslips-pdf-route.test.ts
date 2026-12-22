@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AUTH_REQUIRED_ERROR_MESSAGE, FORBIDDEN_ERROR_MESSAGE } from "@/lib/admin/permissions";
 import { PdfExportError } from "@/lib/payslips/pdf";
 
-const mocks = vi.hoisted(() => ({ createClient: vi.fn(), loadEmployeePayslips: vi.fn(), render: vi.fn() }));
+const mocks = vi.hoisted(() => ({ createClient: vi.fn(), loadEmployeePayslips: vi.fn(), render: vi.fn(), recordView: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
 vi.mock("@/lib/payslips/employee", () => ({ loadEmployeePayslips: mocks.loadEmployeePayslips }));
 vi.mock("@/lib/payslips/pdf", () => ({ PdfExportError: class extends Error {}, renderEmployeePayslipPdf: mocks.render }));
+vi.mock("@/lib/payslips/views", () => ({ recordPayslipView: mocks.recordView }));
 
 import { GET } from "@/app/api/employee/payslips/[payslipId]/pdf/route";
 
@@ -31,12 +32,14 @@ describe("employee PDF access", () => {
     // The issuer resolved with the payslip reaches the renderer untouched.
     expect(mocks.render).toHaveBeenCalledWith(expect.objectContaining({ id: "owned-id", managingEntity: "smilebox" }));
     expect(mocks.render).toHaveBeenCalledWith(payslip);
+    expect(mocks.recordView).toHaveBeenCalledWith(expect.anything(), "owned-id");
   });
 
   it.each(["other-employee-id", "unpublished-id", "unknown-id"])("does not disclose %s", async (id) => {
     const response = await GET(request, context(id));
     expect(response.status).toBe(404);
     expect(mocks.render).not.toHaveBeenCalled();
+    expect(mocks.recordView).not.toHaveBeenCalled();
   });
 
   it("returns a useful validation message when a document cannot be rendered", async () => {

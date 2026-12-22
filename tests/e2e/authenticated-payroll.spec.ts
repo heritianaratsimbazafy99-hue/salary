@@ -73,6 +73,26 @@ test("manager publishes a payroll import and employee/HR can see it", async ({ p
     expect(managerExport.status()).toBe(200);
     expect(await managerExport.text()).toContain(importId);
 
+    // Per-recipient follow-up: invitation still pending, payslip not opened yet.
+    await expect(page.getByRole("heading", { name: "Suivi par salarié" })).toBeVisible();
+    const trackingRow = page.getByRole("table", { name: "Suivi des destinataires" }).getByRole("row", { name: /Rina Salary/ });
+    await expect(trackingRow).toContainText("Invitation en attente");
+    await expect(trackingRow).toContainText("Non consultée");
+    await page.getByRole("link", { name: /Fiches non consultées/ }).click();
+    await expect(page).toHaveURL(/filtre=not_viewed/);
+    await expect(trackingRow).toBeVisible();
+    const trackingExport = await page.context().request.post(appUrl("/api/exports"), {
+      data: { agencyId: fixture.agencyId, importId, exportType: "PUBLICATION_TRACKING", format: "csv", trackingFilter: "not_viewed" },
+    });
+    expect(trackingExport.status()).toBe(200);
+    const trackingCsv = await trackingExport.text();
+    expect(trackingCsv).toContain("Rina Salary");
+    expect(trackingCsv).toContain("Invitation en attente");
+    const periodExport = await page.context().request.post(appUrl("/api/exports"), {
+      data: { agencyId: fixture.agencyId, exportType: "PUBLICATION_TRACKING", format: "csv" },
+    });
+    expect(periodExport.status()).toBe(422);
+
     await acceptEmployeeInvitationForE2E(fixture.admin, {
       agencyId: fixture.agencyId,
       employeeEmail: fixture.employeeEmail,
@@ -80,6 +100,9 @@ test("manager publishes a payroll import and employee/HR can see it", async ({ p
       password: fixture.password,
     });
 
+    const payslipViewed = page.waitForResponse((response) =>
+      /\/api\/employee\/payslips\/[0-9a-f-]+\/view$/.test(response.url()) && response.request().method() === "POST",
+    );
     await signInAsE2EUser(page, {
       email: fixture.employeeEmail,
       expectedPath: /\/employee\/payslips$/,
@@ -94,6 +117,11 @@ test("manager publishes a payroll import and employee/HR can see it", async ({ p
     const employeeExport = await page.context().request.get(appUrl("/api/employee/payslips/export"));
     expect(employeeExport.status()).toBe(200);
     expect(await employeeExport.text()).toContain("Rina Salary");
+    expect((await payslipViewed).status()).toBe(204);
+    const employeeTracking = await page.context().request.post(appUrl("/api/exports"), {
+      data: { agencyId: fixture.agencyId, importId, exportType: "PUBLICATION_TRACKING", format: "csv" },
+    });
+    expect(employeeTracking.status()).toBe(403);
 
     await signInAsE2EUser(page, {
       email: fixture.hr.email,
@@ -110,6 +138,18 @@ test("manager publishes a payroll import and employee/HR can see it", async ({ p
     });
     expect(hrExport.status()).toBe(200);
     expect(await hrExport.text()).toContain("Rina Salary");
+
+    await page.goto(appUrl(`/hr/payroll-tracking?mois=2026-06&agence=${fixture.agencyId}`));
+    await expect(page.getByRole("heading", { name: "Suivi des envois" })).toBeVisible();
+    const hrTrackingRow = page.getByRole("table", { name: "Suivi des destinataires" }).getByRole("row", { name: /Rina Salary/ });
+    await expect(hrTrackingRow).toContainText("Compte activé");
+    await expect(hrTrackingRow).toContainText("Consultée");
+    await expect(hrTrackingRow).not.toContainText("Non consultée");
+    const hrTrackingExport = await page.context().request.post(appUrl("/api/exports"), {
+      data: { agencyId: fixture.agencyId, exportType: "PUBLICATION_TRACKING", format: "xlsx", periodStart: fixture.periodStart, periodEnd: fixture.periodEnd },
+    });
+    expect(hrTrackingExport.status()).toBe(200);
+    expect(hrTrackingExport.headers()["content-disposition"]).toContain("suivi-fiches-");
 
     await page.goto(appUrl("/hr/audit"));
     await expect(page.getByRole("heading", { name: "Journal d'audit" })).toBeVisible();
