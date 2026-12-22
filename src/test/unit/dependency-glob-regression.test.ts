@@ -32,6 +32,15 @@ beforeEach(() => {
 
 afterEach(() => rmSync(fixture, { recursive: true, force: true }));
 
+it("resolves build artifacts and ignores excluded paths with Sentry's glob dependency", async () => {
+  const sentryRequire = createRequire(require.resolve("@sentry/bundler-plugins/core"));
+  const { glob } = sentryRequire("glob");
+  const files = await glob(["apps/**/*.tsx", "apps/**/*.md"], {
+    cwd: fixture, absolute: true, nodir: true, ignore: ["apps/hr/**", "**/*.md"],
+  });
+  expect(files).toEqual([path.join(fixture, "apps/payroll/pages/payroll.tsx")]);
+});
+
 describe("Next ESLint directory glob replacement", () => {
   it("loads the safe replacement through the installed plugin dependency", () => {
     const pluginRequire = createRequire(require.resolve("@next/eslint-plugin-next"));

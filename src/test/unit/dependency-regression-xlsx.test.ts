@@ -1,9 +1,23 @@
+import { Readable } from "node:stream";
 import ExcelJS from "exceljs";
 import { describe, expect, it, vi } from "vitest";
 
 import { persistPayrollImport } from "@/lib/payroll/import-service";
 
 describe("ExcelJS dependency compatibility", () => {
+  it("streams the workbook through the installed unzipper dependency", async () => {
+    const workbook = new ExcelJS.Workbook();
+    workbook.addWorksheet("Paie").addRow(["EMP-001", 1200]);
+    // The regular in-memory reader uses JSZip, not the overridden unzipper.
+    const stream = Readable.from([await workbook.xlsx.writeBuffer()]);
+    const reader = new ExcelJS.stream.xlsx.WorkbookReader(stream, {});
+    const values = [];
+    for await (const sheet of reader) {
+      for await (const row of sheet) values.push([row.getCell(1).value, row.getCell(2).value]);
+    }
+    expect(values).toEqual([["EMP-001", 1200]]);
+  });
+
   it("imports a formatted payroll workbook without changing dates, employee identity or calculated pay", async () => {
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet("payroll");
