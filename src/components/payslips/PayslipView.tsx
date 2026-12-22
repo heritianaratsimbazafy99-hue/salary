@@ -83,6 +83,7 @@ export function PayslipView({
   const netShare = grossAmount > 0 ? Math.max(0, Math.min(1, netAmount / grossAmount)) : 0;
   const scale = Math.max(1, grossAmount, ...amountItems.map((item) => Math.abs(item.amount)));
   const brandKey = brandKeyFor(managingEntity);
+  const markWidth = { madajob: 52, smilebox: 80, trio: 28 }[brandKey];
 
   // `data-brand` gives the document its issuer's palette whatever theme surrounds it.
   return (
@@ -94,8 +95,12 @@ export function PayslipView({
       <header className="border-b border-border bg-surface-elevated">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border/70 px-5 py-3 sm:px-6">
           <p className="flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground">
-            <span aria-hidden="true" className="block size-7 shrink-0">
-              <BrandMark brand={brandKey} size={28} />
+            <span
+              aria-hidden="true"
+              className={managingEntity ? styles.issuerMark : "block size-7 shrink-0"}
+              style={{ width: markWidth }}
+            >
+              <BrandMark brand={brandKey} size={markWidth} priority />
             </span>
             <span className="min-w-0 [overflow-wrap:anywhere]">
               Fiche émise par{managingEntity ? " " : " le "}

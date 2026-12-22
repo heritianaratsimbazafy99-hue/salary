@@ -13,7 +13,7 @@ vi.mock("next/headers", () => ({ cookies: async () => ({ set: mocks.cookieSet, d
 vi.mock("@/lib/env.public", () => ({ getPublicSupabaseConfig: () => ({ appUrl: "https://paie.example.test" }) }));
 
 import {
-  getInvitationAvailability,
+  getInvitationPresentation,
   createInvitationContext,
   readInvitationContext,
   INVITATION_CONTEXT_COOKIE,
@@ -74,10 +74,29 @@ beforeEach(() => vi.clearAllMocks());
 describe("employee activation", () => {
   it("only reads the invitation on opening the page", async () => {
     const testClients = clients();
-    expect(await getInvitationAvailability(token)).toBe("pending");
+    expect(await getInvitationPresentation(token)).toEqual({ state: "pending", entity: null });
     expect(testClients.query.eq).toHaveBeenCalledWith("token_hash", hash);
     expect(testClients.admin.auth.admin.generateLink).not.toHaveBeenCalled();
     expect(testClients.server.auth.verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it.each(["madajob", "smilebox"])("only exposes the pending state and the %s issuer when opening a live invitation", async (entity) => {
+    const { admin, query } = clients({ agency_id: "agency-1", managing_entity: entity });
+    expect(await getInvitationPresentation(token)).toEqual({ state: "pending", entity });
+    expect(admin.from.mock.calls).toEqual([["employee_invitations"], ["agencies"]]);
+    expect(query.eq.mock.calls).toEqual([["token_hash", hash], ["id", "agency-1"]]);
+    expect(query.update).not.toHaveBeenCalled();
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("keeps activation available under the group brand when the agency lookup fails", async () => {
+    const { query } = clients();
+    query.maybeSingle
+      .mockResolvedValueOnce({ data: {
+        email: input.email, agency_id: "agency-1", status: "PENDING", expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+      }, error: null })
+      .mockRejectedValueOnce(new Error("offline"));
+    expect(await getInvitationPresentation(token)).toEqual({ state: "pending", entity: null });
   });
 
   it("generates an email proof without confirming the account and sends the canonical callback", async () => {
@@ -120,7 +139,9 @@ describe("employee activation", () => {
     { expires_at: new Date(0).toISOString(), expected: "expired" },
     { expires_at: "invalid", expected: "expired" },
   ])("rejects inactive or expired invitations before creating an account: %j", async ({ expected, ...overrides }) => {
-    const testClients = clients(overrides);
+    const testClients = clients({ ...overrides, agency_id: "agency-1", managing_entity: "smilebox" });
+    expect(await getInvitationPresentation(token)).toEqual({ state: expected, entity: null });
+    expect(testClients.admin.from).not.toHaveBeenCalledWith("agencies");
     expect(await requestActivation(testClients)).toEqual({ status: expected });
     expect(testClients.admin.auth.admin.generateLink).not.toHaveBeenCalled();
     expect(testClients.server.auth.verifyOtp).not.toHaveBeenCalled();

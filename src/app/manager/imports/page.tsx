@@ -30,6 +30,8 @@ import {
   assertCanManagePayrollForAgency,
 } from "@/lib/admin/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { brandDisplayName } from "@/lib/brand/brand";
+import { getCurrentBrandScope } from "@/lib/brand/server";
 
 export const dynamic = "force-dynamic";
 
@@ -66,7 +68,8 @@ export default async function ManagerImportsPage() {
   if (!actor) return <ForbiddenManagerAccess />;
 
   const supabase = await createClient();
-  const imports = await loadManagerImports(supabase, actor.agencyId);
+  const [imports, scope] = await Promise.all([loadManagerImports(supabase, actor.agencyId), getCurrentBrandScope()]);
+  const entity = scope.byAgency.get(actor.agencyId);
 
   const pending = imports.filter(needsAction);
   const published = imports.filter((item) => item.status === "PUBLISHED");
@@ -80,7 +83,9 @@ export default async function ManagerImportsPage() {
           eyebrow="Espace manager"
           title="Imports de paie"
           icon={FileUp}
-          description="Importez les fichiers Excel de paie Airtel, Huawei ou le modèle standard pour une période et suivez les imports de votre agence."
+          description={entity
+            ? `Importez la paie validée de votre agence. Les fiches et les notifications seront émises par ${brandDisplayName(entity)}.`
+            : "Importez la paie validée de votre agence et vérifiez les destinataires avant publication."}
           actions={
             <Link className={buttonClasses({ variant: "secondary" })} href="/api/payroll-template" prefetch={false}>
               <FileSpreadsheet className="size-4" aria-hidden="true" />

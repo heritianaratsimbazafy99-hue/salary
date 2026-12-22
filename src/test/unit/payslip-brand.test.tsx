@@ -122,10 +122,14 @@ describe("PayslipView issuer", () => {
     expect(within(header).getAllByText("Groupe TRIO")).toHaveLength(1);
   });
 
-  it("keeps the brand mark decorative so the issuer is carried by text", () => {
-    render(<PayslipView {...props} managingEntity="smilebox" />);
+  it.each([
+    ["smilebox", "/brand/smilebox.png"],
+    ["madajob", "/madajob-logo.png"],
+  ] as const)("shows the decorative %s logo alongside the issuer text", (managingEntity, logo) => {
+    render(<PayslipView {...props} managingEntity={managingEntity} />);
     const header = screen.getByRole("article").querySelector("header") as HTMLElement;
-    const mark = header.querySelector("svg, img");
+    const mark = header.querySelector("img");
+    expect(decodeURIComponent(mark?.getAttribute("src") ?? "")).toContain(logo);
     expect(mark?.closest('[aria-hidden="true"]')).toBeTruthy();
   });
 });

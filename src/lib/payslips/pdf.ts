@@ -1,6 +1,8 @@
 import "server-only";
 
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { formatDateTime, formatPeriod } from "@/components/ui/format";
 import { ENTITY_BRANDS, GROUP_BRAND, GROUP_RGB, PRODUCT_NAME, type ManagingEntity } from "@/lib/brand/brand";
 import type { EmployeePayslip } from "./employee";
@@ -30,6 +32,20 @@ const toPdfColor = ([red, green, blue]: readonly [number, number, number]) => rg
 function issuerPalette(entity: ManagingEntity | null) {
   const source = entity ? ENTITY_BRANDS[entity] : GROUP_RGB;
   return { brand: toPdfColor(source.rgb), accent: toPdfColor(source.accentRgb) };
+}
+
+/** One image per issuer per PDF, even for a mixed batch of 100 payslips. */
+async function embedIssuerLogos(document: PDFDocument, payslips: EmployeePayslip[]) {
+  const logos: Partial<Record<ManagingEntity, PDFImage>> = {};
+  for (const entity of new Set(payslips.map((payslip) => payslip.managingEntity))) {
+    if (!entity) continue;
+    // Literal local paths also let Next trace both files for the server functions.
+    const bytes = entity === "madajob"
+      ? await readFile(join(process.cwd(), "public/madajob-logo.png"))
+      : await readFile(join(process.cwd(), "public/brand/smilebox.png"));
+    logos[entity] = await document.embedPng(new Uint8Array(bytes));
+  }
+  return logos;
 }
 
 function wrap(text: string, font: PDFFont, size: number, width: number): string[] {
@@ -65,6 +81,7 @@ export async function renderPayslipsPdf(payslips: EmployeePayslip[]): Promise<Ui
   document.setCreator(PRODUCT_NAME);
   const regular = await document.embedFont(StandardFonts.Helvetica);
   const bold = await document.embedFont(StandardFonts.HelveticaBold);
+  const logos = await embedIssuerLogos(document, payslips);
   // Assigned by addIssuerPage before anything is written.
   let page!: PDFPage;
   let y = 790;
@@ -85,7 +102,16 @@ export async function renderPayslipsPdf(payslips: EmployeePayslip[]): Promise<Ui
     const top = newPage();
     top.drawRectangle({ x: 0, y: PAGE_HEIGHT - BAND_HEIGHT, width: PAGE_WIDTH, height: BAND_HEIGHT, color: palette.brand });
     top.drawRectangle({ x: 0, y: PAGE_HEIGHT - BAND_HEIGHT - ACCENT_HEIGHT, width: PAGE_WIDTH, height: ACCENT_HEIGHT, color: palette.accent });
-    top.drawText(issuerName, { x: MARGIN, y: PAGE_HEIGHT - 36, size: 18, font: bold, color: WHITE });
+    const logo = entity && logos[entity];
+    let issuerX = MARGIN;
+    if (logo) {
+      const { width, height } = logo.scaleToFit(80, BAND_HEIGHT - 12);
+      const logoY = PAGE_HEIGHT - (BAND_HEIGHT + height) / 2;
+      top.drawRectangle({ x: MARGIN, y: logoY, width, height, color: WHITE });
+      top.drawImage(logo, { x: MARGIN, y: logoY, width, height });
+      issuerX += width + 12;
+    }
+    top.drawText(issuerName, { x: issuerX, y: PAGE_HEIGHT - 36, size: 18, font: bold, color: WHITE });
     // The group signs every entity's documents; alone, it is already the issuer.
     if (entity) {
       const width = regular.widthOfTextAtSize(GROUP_BRAND.name, 10);

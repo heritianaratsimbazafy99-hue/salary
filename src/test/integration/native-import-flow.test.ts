@@ -123,7 +123,7 @@ describe.each<NativeFormat>(["airtel", "huawei"])("native %s import persistence"
     expect(summary).toMatchObject({ status: "FAILED", validRowCount: 0, invalidRowCount: 1 });
     expect(tables.payroll_import_rows).toEqual([]);
     expect(tables.payroll_import_errors).toEqual(expect.arrayContaining([expect.objectContaining({
-      row_number: 6, field_name: "email", message: expect.stringMatching(/dossier avec accès accompagné et information manuelle dans cette agence/),
+      row_number: 6, field_name: "employeeId", error_code: "UNKNOWN_EMPLOYEE_ID", message: expect.stringMatching(/Matricule introuvable dans cette agence/),
     })]));
   });
 
@@ -163,5 +163,57 @@ describe.each<NativeFormat>(["airtel", "huawei"])("native %s import persistence"
     expect(tables.payroll_import_errors).toEqual(expect.arrayContaining([expect.objectContaining({
       row_number: 6, error_code: "EXCEL_VALUE_UNAVAILABLE", message: expect.stringMatching(/Recalculez et enregistrez/),
     })]));
+  });
+});
+
+describe("Huawei — prorata du 13e mois après un stage", () => {
+  const current = employee({ full_name: "Synthetic Employee" });
+  const transition = { ID: "STAGE-1", "Matricule actuel": " test-001 ", "13th month": 125 };
+
+  it("flags six unknown former IDs, then binds each explicit ID to its existing active employee without recalculation", async () => {
+    const people = Array.from({ length: 6 }, (_, i) => employee({
+      employee_id: `00${i}`, email: `person-${i}@example.test`, full_name: `Person ${i}`,
+    }));
+    const rows = people.map((person, i) => ({ ID: `OLD-${i}`, "HRMS OFFICAL NAME": person.full_name, "13th month": 125 }));
+    const rejected = await runImport("huawei", people, rows);
+    expect(rejected.summary.invalidRowCount).toBe(6);
+    expect(rejected.tables.payroll_import_errors.every(error => String(error.message).includes("Matricule actuel"))).toBe(true);
+    const { summary, tables } = await runImport("huawei", people, rows.map((row, i) => ({
+      ...row, "Matricule actuel": people[i].employee_id,
+    })));
+    expect(summary).toMatchObject({ validRowCount: 6, invalidRowCount: 0, unknownEmployeeCount: 0 });
+    for (const [i, row] of tables.payroll_import_rows.entries()) {
+      expect(row).toMatchObject({
+        employee_id: people[i].employee_id, employee_email: people[i].email,
+        normalized_data: { grossAmount: 1200, netAmount: 1141, deductionsTotal: 79 },
+        pay_items: expect.arrayContaining([expect.objectContaining({ label: "13th month", amount: 125 })]),
+      });
+      expect(JSON.stringify(row)).not.toMatch(/OLD-|Matricule actuel/);
+    }
+  });
+
+  it.each([
+    ["another agency", [employee({ ...current, agency_id: OTHER_AGENCY_ID })]],
+    ["another name", [employee({ full_name: "Different employee" })]],
+    ["inactive", [employee({ ...current, is_active: false })]],
+    ["departed", [employee({ ...current, employee_employment_lifecycle: { state: "DEPARTED" } })]],
+    ["original ID exists", [current, employee({ employee_id: "STAGE-1", email: "old@example.test" })]],
+  ] as const)("refuses an unsafe assignment (%s), even with an email", async (_, people) => {
+    const { tables } = await runImport("huawei", [...people], [{ ...transition, email: "synthetic@example.test" }]);
+    expect(tables.payroll_import_rows).toEqual([]);
+    expect(tables.payroll_import_errors[0]).toMatchObject({ field_name: "Matricule actuel", error_code: "IDENTITY_CONFLICT" });
+  });
+
+  it("keeps conflicting addresses blocked", async () => {
+    const { summary } = await runImport("huawei", [current], [{ ...transition, email: "other@example.test" }]);
+    expect(summary.invalidRowCount).toBe(1);
+  });
+
+  it("blocks both parts of a duplicated payment even when one line has invalid amounts", async () => {
+    for (const other of [{}, { NP2: "invalid" }, { ...transition, ID: "STAGE-2" }]) {
+      const { summary, tables } = await runImport("huawei", [current], [transition, other]);
+      expect(summary).toMatchObject({ validRowCount: 0, invalidRowCount: 2 });
+      expect(tables.payroll_import_rows).toEqual([]);
+    }
   });
 });

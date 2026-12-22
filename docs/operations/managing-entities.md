@@ -43,7 +43,7 @@ Appliquer la migration **avant** de promouvoir l'application : la nouvelle versi
 
 - L'entité est lue au moment de l'affichage. Réattribuer une agence rhabille aussi ses fiches déjà publiées (conservation : un an).
 - Le message d'accès accompagné copié par l'opérateur et les synthèses RH internes restent à l'identité du groupe.
-- Les marques Groupe TRIO et Smilebox sont des pictogrammes dessinés dans le code ; les logos officiels peuvent les remplacer dans `BrandMark` (`src/components/brand/BrandLogo.tsx`).
+- L’espace et les fiches utilisent les logos locaux `public/madajob-logo.png` et `public/brand/smilebox.png`, y compris en impression et dans les PDF mixtes. Les invitations valides prennent l’identité de leur agence. Les emails restent autonomes, avec nom, signature et couleurs de l’entité sans image distante.
 - Ajouter une entité : valeur d'enum, entrée dans `ENTITY_BRANDS`, bloc `[data-brand]` dans `globals.css`, pictogramme dans `BrandMark`.
 
 ## Vérification locale

@@ -11,12 +11,21 @@ export type PayrollWorkbook = {
   rowNumbers: number[];
   payItemsByRow: Map<number, PayItem[]>;
   issuesByRow: Map<number, PayrollRowError[]>;
+  /** Explicit Huawei cross-reference, kept out of pay items and the employee's document. */
+  currentIdsByRow: Map<number, string>;
 };
 
 export class PayrollWorkbookError extends Error {}
 const normalize = (value: unknown) => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/\s+/g, " ");
 const MAX_ROWS = 2000;
 const MAX_COLUMNS = 128;
+const AIRTEL_MONTHS = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
+const AIRTEL_TRANSFER_FEES = new Set(["frais d'envoi", "frais de retrait"]);
+
+function airtelSheetMonth(sheetName: string): number {
+  const name = normalize(sheetName);
+  return AIRTEL_MONTHS.findIndex((month) => name === `salaire ${month} airtel`) + 1;
+}
 
 // Read saved Excel values only. Formulas, macros and external links are never executed.
 export async function readPayrollWorkbook(file: File, period: Period): Promise<PayrollWorkbook> {
@@ -31,7 +40,7 @@ export async function readPayrollWorkbook(file: File, period: Period): Promise<P
   const options: XLSX.ParsingOptions = { type: "array", cellDates: true, cellFormula: true, cellHTML: false, cellText: false, bookVBA: false };
   const index = XLSX.read(bytes, { ...options, bookSheets: true });
   const standard = index.SheetNames.filter((name) => normalize(name) === "payroll");
-  const airtel = index.SheetNames.filter((name) => normalize(name) === "recap global");
+  const airtel = index.SheetNames.filter((name) => normalize(name) === "recap global" || airtelSheetMonth(name) > 0);
   if (standard.length > 1 || airtel.length > 1 || (standard.length && airtel.length)) throw new PayrollWorkbookError("Plusieurs feuilles de paie possibles. Conservez une seule feuille principale.");
   let sheetName = standard[0] ?? airtel[0];
   let format: PayrollWorkbook["format"] = standard.length ? "standard" : "airtel";
@@ -42,7 +51,7 @@ export async function readPayrollWorkbook(file: File, period: Period): Promise<P
     // Only the header band is needed to identify Huawei; annexes must not become payslips.
     const headers = XLSX.read(bytes, { ...options, sheetRows: 20 });
     const candidates = headers.SheetNames.filter((name) => findHeader(headers.Sheets[name], "huawei") !== undefined);
-    if (candidates.length !== 1) throw new PayrollWorkbookError("Feuille de paie non reconnue ou ambiguë. Formats acceptés : payroll, Airtel Recap global, Huawei mensuel.");
+    if (candidates.length !== 1) throw new PayrollWorkbookError("Feuille de paie non reconnue ou ambiguë. Formats acceptés : payroll, Recap global, Salaire [mois] Airtel, Huawei mensuel.");
     sheetName = candidates[0];
     format = "huawei";
     workbook = XLSX.read(bytes, { ...options, sheets: [sheetName] });
@@ -52,6 +61,12 @@ export async function readPayrollWorkbook(file: File, period: Period): Promise<P
   const headerNumber = format === "standard" ? 1 : findHeader(sheet, format);
   if (!headerNumber) throw new PayrollWorkbookError("Les en-têtes obligatoires du format de paie sont absents.");
   if (format === "huawei") validateHuaweiMonth(sheetName, period);
+  if (format === "airtel") {
+    const month = airtelSheetMonth(sheetName);
+    if (month && (Number(period.periodStart.slice(5, 7)) !== month || period.periodStart.slice(0, 7) !== period.periodEnd.slice(0, 7))) {
+      throw new PayrollWorkbookError("La période sélectionnée ne correspond pas à la feuille mensuelle Airtel.");
+    }
+  }
   const populatedRows = new Map<number, Map<number, XLSX.CellObject>>();
   // Do not iterate !ref: real files contain formatting extending to row 1048554.
   for (const [address, cell] of Object.entries(sheet)) {
@@ -68,11 +83,15 @@ export async function readPayrollWorkbook(file: File, period: Period): Promise<P
     const label = String(cell.v ?? "").trim();
     if (!label) continue;
     const key = format === "standard" ? label : normalize(label);
-    if (seen.has(key)) throw new PayrollWorkbookError(`En-tête dupliqué : ${label}.`);
+    // Airtel repeats transfer fees in its payment section. Check both cells for
+    // Excel errors, but never use either copy to calculate or display pay.
+    if (seen.has(key) && !(format === "airtel" && AIRTEL_TRANSFER_FEES.has(key))) {
+      throw new PayrollWorkbookError(`En-tête dupliqué : ${label}.`);
+    }
     seen.add(key);
     headers.set(column, label);
   }
-  const result: PayrollWorkbook = { format, rows: [], rowNumbers: [], payItemsByRow: new Map(), issuesByRow: new Map() };
+  const result: PayrollWorkbook = { format, rows: [], rowNumbers: [], payItemsByRow: new Map(), issuesByRow: new Map(), currentIdsByRow: new Map() };
   for (const [rowNumber, cells] of [...populatedRows].sort(([a], [b]) => a - b)) {
     if (rowNumber <= headerNumber) continue;
     const raw = Object.fromEntries([...headers].map(([column, label]) => [format === "standard" ? label : normalize(label), cellValue(cells.get(column))]));
@@ -80,13 +99,15 @@ export async function readPayrollWorkbook(file: File, period: Period): Promise<P
       const name = raw[format === "airtel" ? "name" : "hrms offical name"];
       const id = raw[format === "airtel" ? "matricule" : "id"];
       // Totals and notes have no employee identity. A named employee without an ID is retained as an error.
-      const identityKeys = format === "airtel" ? ["name", "matricule"] : ["hrms offical name", "id"];
+      const identityKeys = format === "airtel" ? ["name", "matricule"] : ["hrms offical name", "id", "matricule actuel"];
       const invalidIdentityCell = [...headers].some(([column, label]) => {
         const cell = cells.get(column);
         return identityKeys.includes(normalize(label)) && (cell?.t === "e" || (cell?.f && cell.v == null));
       });
-      if (!name && !id && !invalidIdentityCell) continue;
-      if (/^(grand\s+)?total(?:\s|$)/i.test(String(name ?? "")) && !id) continue;
+      const currentId = format === "huawei" ? String(raw["matricule actuel"] ?? "").trim() : "";
+      if (!name && !id && !invalidIdentityCell && !currentId) continue;
+      if (/^(grand\s+)?total(?:\s|$)/i.test(String(name ?? "")) && !id && !currentId && !invalidIdentityCell) continue;
+      if (currentId) result.currentIdsByRow.set(rowNumber, currentId);
     } else if (!Object.values(raw).some((value) => value !== "" && value != null)) continue;
     if (result.rows.length >= MAX_ROWS) throw new PayrollWorkbookError("La feuille dépasse la limite de 2 000 lignes de paie.");
     const issues: PayrollRowError[] = [];
@@ -154,8 +175,8 @@ function adaptNativeRow(raw: RawRow, format: "airtel" | "huawei", period: Period
 
 function nativePayItems(raw: RawRow, headers: Map<number, string>, format: "airtel" | "huawei"): PayItem[] {
   const excluded = new Set(format === "airtel"
-    ? ["dep", "name", "matricule", "auiid", "doj", "salaire brut", "salaire net", "mode de paiement", "virement", "airtel money", "airtel money avec frais de transfert", "frais d'envoi", "frais de retrait"]
-    : ["name", "n°", "id", "hrms offical name", "employ date", "total of gross salary", "np2"]);
+    ? ["dep", "dep source", "name", "matricule", "auiid", "doj", "salaire brut", "salaire net", "mode de paiement", "virement", "airtel money", "airtel money avec frais de transfert", ...AIRTEL_TRANSFER_FEES]
+    : ["name", "n°", "id", "matricule actuel", "hrms offical name", "employ date", "total of gross salary", "np2"]);
   excluded.add("email"); excluded.add("mail");
   const monetary = new Set(format === "airtel"
     ? ["salaire nb de jours", "rappel sme kyc", "prime d'interim", "commission outbound", "primes exceptionnelles", "commission kyc", "des&installers commissions", "sip tbs", "hbb", "logement", "indemnite de deplacement", "mileage avril", "stc conge 1", "stc conge 2", "montant icc", "montant hs 130%", "montant hs 150%", "montant hn", "montant dimanche", "montant ferie", "indemnite de preavis&rupture", "bonus", "abbattement irsa", "avance a facturer", "allocation familiale", "indemnite de preavis", "indemnite de licenciement", "incentive squad", "paiement additif a refacturer", "regul"]

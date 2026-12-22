@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream } from "pdf-lib";
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, decodePDFRawStream } from "pdf-lib";
 import { toPayslipDocumentModel } from "@/lib/payslips/document-model";
 import { renderEmployeePayslipPdf, renderPayslipsPdf } from "@/lib/payslips/pdf";
 import type { EmployeePayslip } from "@/lib/payslips/employee";
@@ -66,6 +66,24 @@ describe("payslip document and PDF", () => {
     const last = await pageContent(bytes, pages - 1);
     expect(last).toContain(fillOperator([37, 89, 136]));
     expect(last).toContain(hex("Madajob"));
+  });
+  it("draws only the matching logo per payslip and reuses the image for repeated issuers", async () => {
+    const smilebox = { ...payslip, managingEntity: "smilebox" as const };
+    const bytes = await renderPayslipsPdf([smilebox, payslip, { ...payslip, managingEntity: null }, smilebox]);
+    const document = await PDFDocument.load(bytes);
+    const images = document.getPages().map((page) => {
+      const resources = page.node.Resources()?.lookupMaybe(PDFName.of("XObject"), PDFDict);
+      return resources?.values() ?? [];
+    });
+    expect(images.map((refs) => refs.length)).toEqual([1, 1, 0, 1]);
+    expect(images[0][0]).toBe(images[3][0]);
+    for (const [index, width, height] of [[0, 259, 160], [1, 882, 812]]) {
+      const image = document.context.lookup(images[index][0]);
+      if (!(image instanceof PDFRawStream)) throw new Error("Missing issuer image");
+      expect(image.dict.lookup(PDFName.of("Width"), PDFNumber).asNumber()).toBe(width);
+      expect(image.dict.lookup(PDFName.of("Height"), PDFNumber).asNumber()).toBe(height);
+      expect(await pageContent(bytes, index)).toContain(" Do");
+    }
   });
   it("handles no pay items and renders a real PDF", async () => {
     const bytes = await renderEmployeePayslipPdf({ ...payslip, payItems: [] });

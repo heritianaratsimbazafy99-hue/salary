@@ -25,6 +25,9 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 const AGENCY_ID = "00000000-0000-0000-0000-000000000101";
+vi.mock("@/lib/brand/server", () => ({
+  getCurrentBrandScope: async () => ({ byAgency: new Map([[AGENCY_ID, "smilebox"]]) }),
+}));
 const MANAGER_ID = "00000000-0000-0000-0000-000000000201";
 const IMPORT_ID = "00000000-0000-0000-0000-000000000301";
 
@@ -104,6 +107,7 @@ describe("ManagerImportsPage", () => {
     expect(agencyInput?.value).toBe(AGENCY_ID);
     expect(fileInput?.accept).toBe(".xlsx,.xls");
     expect(screen.getByRole("heading", { name: "Imports de paie" })).toBeTruthy();
+    expect(screen.getByText(/notifications seront émises par Smilebox/)).toBeTruthy();
     expect(screen.getAllByText(/paie-juin\.xlsx/).length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: /Ouvrir/ }).getAttribute("href")).toBe(
       `/manager/imports/${IMPORT_ID}`,

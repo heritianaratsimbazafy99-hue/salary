@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { AgencyScopedActor } from "@/lib/admin/auth";
-import { canonicalEmployeeId } from "@/lib/employees/identity";
+import { canonicalEmployeeId, EmployeeIdSchema } from "@/lib/employees/identity";
 import { applyColumnMappings, type ColumnMapping } from "@/lib/payroll/mapping";
 import { parsePayrollRowsFromObjects } from "@/lib/payroll/parser";
 import { PAY_ITEM_CATEGORIES, type PayItemCategory, type PayrollRowError } from "@/lib/payroll/schema";
@@ -43,6 +43,7 @@ type ColumnMappingRecord = {
 
 type EmployeeRecord = {
   employee_id?: unknown;
+  full_name?: unknown;
   email?: unknown;
   is_active?: unknown;
   requested_access_mode?: unknown;
@@ -123,14 +124,16 @@ export async function persistPayrollImport(input: {
   const worksheetRows = workbook.rows;
   let nativeIdentities: EmployeeRecord[] | undefined;
   if (workbook.format !== "standard") {
-    nativeIdentities = await loadEmployeeIdentities(input.supabase, input.agencyId, worksheetRows.map((row) => ({
+    const lookups = worksheetRows.map((row) => ({
       employeeId: canonicalEmployeeId(String(row.employee_id ?? "")), email: String(row.email ?? "").trim().toLowerCase(),
-    })));
-    const byId = new Map(nativeIdentities.map((employee) => [employee.employee_id, employee]));
-    for (const row of worksheetRows) {
-      const id = canonicalEmployeeId(String(row.employee_id ?? ""));
-      if (!String(row.email ?? "").trim()) row.email = byId.get(id)?.email ?? "";
+    }));
+    for (const id of workbook.currentIdsByRow.values()) {
+      const parsed = EmployeeIdSchema.safeParse(id);
+      if (parsed.success) lookups.push({ employeeId: parsed.data, email: "" });
     }
+    nativeIdentities = await loadEmployeeIdentities(input.supabase, input.agencyId, lookups);
+    const byId = new Map(nativeIdentities.map((employee) => [employee.employee_id, employee]));
+    resolveNativeRecipients(workbook, byId);
   }
   const parseResult = parsePayrollRowsFromObjects(worksheetRows);
   for (const row of [...parseResult.validRows, ...parseResult.invalidRows]) {
@@ -320,6 +323,63 @@ async function loadColumnMappings(
 
 type ValidImportRow = ReturnType<typeof parsePayrollRowsFromObjects>["validRows"][number];
 
+const normalizedName = (value: unknown) => String(value ?? "").normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+
+/** Resolve an explicit change of ID only within the importing agency. Never infer it from a name. */
+function resolveNativeRecipients(workbook: PayrollWorkbook, byId: Map<unknown, EmployeeRecord>) {
+  const ids = workbook.rows.map((row) => canonicalEmployeeId(String(row.employee_id ?? "")));
+  const sources = new Map<string, number>();
+  const destinations = new Map<string, number>();
+  const targets = ids.map((id, index) => {
+    const current = workbook.currentIdsByRow.get(workbook.rowNumbers[index]);
+    const target = current ? canonicalEmployeeId(current) : id;
+    sources.set(id, (sources.get(id) ?? 0) + 1);
+    destinations.set(target, (destinations.get(target) ?? 0) + 1);
+    return target;
+  });
+  workbook.rows.forEach((row, index) => {
+    const rowNumber = workbook.rowNumbers[index];
+    const source = ids[index];
+    const target = targets[index];
+    const employee = byId.get(target);
+    const explicit = workbook.currentIdsByRow.has(rowNumber);
+    const reject = (message: string, fieldName = "Matricule actuel", errorCode = "IDENTITY_CONFLICT") => {
+      const issues = workbook.issuesByRow.get(rowNumber) ?? [];
+      issues.push({ fieldName, errorCode, message, rawValue: target });
+      workbook.issuesByRow.set(rowNumber, issues);
+    };
+    // Check even rows with missing amounts or Excel errors, before the parser discards them.
+    if (source && (sources.get(source)! > 1 || destinations.get(target)! > 1)) {
+      return reject("Plusieurs lignes pour le même matricule. Faites valider une seule ligne par salarié, tous éléments compris, avant de réimporter.", "employeeId");
+    }
+    if (explicit) {
+      if (!EmployeeIdSchema.safeParse(source).success || !EmployeeIdSchema.safeParse(target).success) {
+        return reject("Renseignez l’ID d’origine et le matricule actuel au format texte.");
+      }
+      if (source !== target && byId.has(source)) {
+        return reject("L’ID d’origine correspond déjà à un dossier de cette agence. Demandez une vérification RH avant tout changement.");
+      }
+      const lifecycle = employee?.employee_employment_lifecycle;
+      if (employee?.is_active !== true || (Array.isArray(lifecycle) ? lifecycle[0] : lifecycle)?.state === "DEPARTED") {
+        return reject("Le matricule actuel doit correspondre à un dossier actif de cette agence. Vérifiez-le auprès des RH.");
+      }
+      if (!normalizedName(employee.full_name) || normalizedName(employee.full_name) !== normalizedName(row.employee_name)) {
+        return reject("Le nom de la ligne ne correspond pas au dossier du matricule actuel. Faites vérifier l’identité par les RH.");
+      }
+      row.employee_id = target;
+    }
+    if (!String(row.email ?? "").trim()) {
+      if (!employee && source) {
+        const help = workbook.format === "huawei"
+          ? "Pour un ancien ID de stage, indiquez le matricule du dossier actif dans la colonne « Matricule actuel »."
+          : "Vérifiez le matricule ou faites compléter le dossier par les RH.";
+        return reject(`Matricule introuvable dans cette agence. ${help}`, "employeeId", "UNKNOWN_EMPLOYEE_ID");
+      }
+      row.email = employee?.email ?? "";
+    }
+  });
+}
+
 async function loadEmployeeIdentities(supabase: SupabaseWriteClient, agencyId: string, rows: { employeeId: string; email: string | null }[]): Promise<EmployeeRecord[]> {
   const employees: EmployeeRecord[] = [];
   for (const [column, values] of [
@@ -340,7 +400,7 @@ async function loadEmployeeIdentities(supabase: SupabaseWriteClient, agencyId: s
     if (batch.length) batches.push(batch);
     for (const values of batches) {
       const { data, error } = await supabase.from("employees")
-        .select("employee_id,email,is_active,requested_access_mode,notification_mode,employee_employment_lifecycle(state)").eq("agency_id", agencyId).in(column, values);
+        .select("employee_id,full_name,email,is_active,requested_access_mode,notification_mode,employee_employment_lifecycle(state)").eq("agency_id", agencyId).in(column, values);
       if (error) throw new Error("Impossible de vérifier les identités des salariés.");
       employees.push(...((data ?? []) as EmployeeRecord[]));
     }
