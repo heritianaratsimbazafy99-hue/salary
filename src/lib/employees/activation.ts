@@ -72,8 +72,14 @@ function availability(invitation: Awaited<ReturnType<typeof findInvitation>>): I
   return "pending";
 }
 
-export async function getInvitationAvailability(token: string, admin = createAdminClient()) {
-  return availability(await findInvitation(token, admin));
+/** Only a live invitation can disclose its issuer. Keep recipient and agency details on the server. */
+export async function getInvitationPresentation(token: string, admin = createAdminClient()) {
+  const invitation = await findInvitation(token, admin);
+  const state = availability(invitation);
+  const entity = state === "pending" && invitation
+    ? await loadAgencyManagingEntity(admin, invitation.agency_id)
+    : null;
+  return { state, entity };
 }
 
 // A token never confirms an email. The separate Auth email proof does, bound to this browser.

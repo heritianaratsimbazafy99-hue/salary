@@ -187,13 +187,21 @@ export function PayrollImportUploadForm({ agencyId }: { agencyId: string }) {
 
       <div className="grid gap-2 text-xs leading-5 text-muted-foreground">
         <p>
-          Formats reconnus : modèle standard (feuille « payroll »), Airtel (feuille « Recap global »)
-          et Huawei (feuille mensuelle). Sélectionnez la période correspondant à la paie du fichier.
-        </p>
-        <p>
           Si l’email est absent, il est repris du dossier salarié de votre agence grâce au matricule.
-          Pour un salarié inconnu, créez d’abord son dossier RH ou ajoutez une colonne « email » au fichier.
+          Pour une nouvelle embauche, créez le dossier RH ou ajoutez une colonne « email » au fichier.
         </p>
+        <details className="rounded-xl border border-border px-3">
+          <summary className="cursor-pointer py-3 font-semibold text-foreground">Formats Excel et changements de matricule</summary>
+          <div className="grid gap-2 pb-3">
+            <p>Utilisez la feuille « payroll » pour le modèle standard, « Recap global » ou « Salaire [mois] Airtel »
+              pour Airtel et la feuille mensuelle pour Huawei. Vérifiez le mois et l’année de paie.</p>
+            <p>
+              <strong>Huawei · Passage de stagiaire à salarié.</strong> Gardez l’ancien ID et ajoutez la colonne « Matricule actuel »
+              pour indiquer le matricule du dossier actif. Si la personne figure sur deux lignes, faites valider une ligne
+              unique incluant le prorata du 13ᵉ mois avant de réimporter.
+            </p>
+          </div>
+        </details>
       </div>
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">

@@ -41,6 +41,51 @@ describe("native payroll workbook reader", () => {
     expect(result.payItemsByRow.get(2)).toEqual(expect.arrayContaining([expect.objectContaining({ label: "CNaPs Employer 13%", text: "156", category: "INFORMATIONAL_NOTE" })]));
   });
 
+  it("reads a monthly Airtel payroll without adding either copy of the transfer fees to the payslip", async () => {
+    const sheet = XLSX.utils.aoa_to_sheet([
+      [...airtelHeaders, "Frais d'envoi ", "Frais de retrait", "Frais d'envoi", " Frais de retrait ", "Airtel Money", "DEP Source"],
+      ["Synthetic", "RT 001", 1000, 1200, 1126, 12, 12, 50, 0, 30, 200, "Airtel Money", 3, 5, 3, 5, 1121, "internal"],
+      [null, null, 1000, 1200, 1126],
+    ]);
+    sheet.D4 = { t: "e", v: 23, f: "#REF!" };
+    sheet["!ref"] = "A1:R4";
+    const result = await readPayrollWorkbook(file(sheet, " SALAIRE  SEPTEMBRE AIRTEL "), period);
+    expect(result.format).toBe("airtel");
+    expect(result.rowNumbers).toEqual([2]);
+    expect(result.rows[0]).toMatchObject({ employee_id: "RT 001", gross_amount: 1200, net_amount: 1126, deductions_total: 74 });
+    expect(result.issuesByRow.size).toBe(0);
+    expect(result.payItemsByRow.get(2)?.some((item) => /frais|airtel money|dep source/i.test(item.label))).toBe(false);
+  });
+
+  it("checks both repeated fee cells for Excel errors and rejects other duplicate labels", async () => {
+    const sheet = XLSX.utils.aoa_to_sheet([
+      [...airtelHeaders, "Frais de retrait", "Frais de retrait"],
+      ["Synthetic", "RT 001", 1000, 1200, 1126, 12, 12, 50, 0, 30, 200, "", 3, 3],
+    ]);
+    sheet.M2 = { t: "e", v: 23, f: "#REF!" };
+    sheet.N2 = { t: "e", v: 23, f: "#REF!" };
+    const result = await readPayrollWorkbook(file(sheet, "Salaire septembre Airtel"), period);
+    expect(result.issuesByRow.get(2)).toHaveLength(2);
+    for (const [name, headers] of [["Recap global", [...airtelHeaders, "Salaire Net"]], ["SEPTEMBER", [...huaweiHeaders, "Frais de retrait", "Frais de retrait"]]] as const) {
+      await expect(readPayrollWorkbook(file(XLSX.utils.aoa_to_sheet([[...headers]]), name), period)).rejects.toThrow("dupliqué");
+    }
+  });
+
+  it("requires a single payroll sheet, Airtel headers and the selected French month", async () => {
+    const sheet = XLSX.utils.aoa_to_sheet([airtelHeaders]);
+    const august = file(sheet, "Salaire août Airtel");
+    await expect(readPayrollWorkbook(august, { periodStart: "2026-08-01", periodEnd: "2026-08-31" })).resolves.toMatchObject({ format: "airtel" });
+    await expect(readPayrollWorkbook(august, period)).rejects.toThrow("période");
+    await expect(readPayrollWorkbook(august, { periodStart: "2026-08-01", periodEnd: "2026-09-01" })).rejects.toThrow("période");
+    await expect(readPayrollWorkbook(file(sheet, "Annexe septembre Airtel"), period)).rejects.toThrow("non reconnue");
+    await expect(readPayrollWorkbook(file(XLSX.utils.aoa_to_sheet([["Matricule"]]), "Salaire septembre Airtel"), period)).rejects.toThrow("en-têtes");
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, "Recap global");
+    XLSX.utils.book_append_sheet(workbook, sheet, "Salaire septembre Airtel");
+    const bytes = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
+    await expect(readPayrollWorkbook(new File([bytes], "synthetic.xlsx"), period)).rejects.toThrow("Plusieurs feuilles");
+  });
+
   it("retains employees with missing matricules and records cached formula errors at source rows", async () => {
     const sheet = XLSX.utils.aoa_to_sheet([airtelHeaders, ["Missing ID", null, 1000, 1200, 1000, 12, 12, 50, 0]]);
     sheet.E2 = { t: "e", v: 7, f: "1/0" };

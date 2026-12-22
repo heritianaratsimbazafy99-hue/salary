@@ -75,12 +75,12 @@ export function BrandLogo({
             Trio<span className={inverted ? "text-accent" : "text-primary"}>Pay</span>
           </span>
           <span className={`block truncate text-xs ${inverted ? "text-ink-muted" : "text-muted-foreground"}`}>
-            {subtitle ? <>{subtitle} · </> : null}
             {keys.map((key) => (
               <span className={scope(key)} key={key}>
                 {SIGNATURE[key]}
               </span>
             ))}
+            {subtitle ? <> · {subtitle}</> : null}
           </span>
         </span>
       )}
@@ -104,35 +104,16 @@ export function BrandLogo({
 
 /** Square brand mark. Decorative: the lockup's text names the product. */
 export function BrandMark({ brand, size, priority = false }: { brand: BrandKey; size: number; priority?: boolean }) {
-  if (brand === "madajob") {
+  if (brand !== "trio") {
     return (
       <Image
-        src="/madajob-logo.png"
+        src={brand === "madajob" ? "/madajob-logo.png" : "/brand/smilebox.png"}
         alt=""
         width={size}
         height={size}
         priority={priority}
         className="size-full object-contain"
       />
-    );
-  }
-
-  // Inline marks avoid SVG <defs>: several copies of a mark can sit in one page
-  // (some hidden by the brand switch), and shared gradient ids would then break.
-  if (brand === "smilebox") {
-    // The smiling box: Smilebox's sun-yellow cube, reduced to a glyph.
-    return (
-      <span
-        aria-hidden="true"
-        className="block size-full rounded-[26%]"
-        style={{ background: "linear-gradient(135deg, #f7cb3a 0%, #f2b705 55%, #e3a904 100%)" }}
-      >
-        <svg viewBox="0 0 40 40" className="block size-full">
-          <circle cx="14.5" cy="16.5" r="2.4" fill="#12100c" />
-          <circle cx="25.5" cy="16.5" r="2.4" fill="#12100c" />
-          <path d="M12.5 23.5c2 3.6 4.6 5.2 7.5 5.2s5.5-1.6 7.5-5.2" fill="none" stroke="#12100c" strokeWidth="2.6" strokeLinecap="round" />
-        </svg>
-      </span>
     );
   }
 

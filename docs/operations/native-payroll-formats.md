@@ -7,7 +7,7 @@ L’application diffuse les montants d’une paie déjà validée. Elle lit les 
 | Format | Feuille principale | Identité | Brut | Net à payer |
 | --- | --- | --- | --- | --- |
 | Standard | `payroll` | `employee_id`, `email` | `gross_amount` | `net_amount` |
-| Airtel | `Recap global` (espaces et casse tolérés) | `Matricule`, `Name` | `Salaire Brut` | `Salaire Net` |
+| Airtel | `Recap global` ou `Salaire [mois] Airtel` (mois français, espaces et casse tolérés) | `Matricule`, `Name` | `Salaire Brut` | `Salaire Net` |
 | Huawei | Une seule feuille contenant les en-têtes de paie Huawei | `ID`, `HRMS OFFICAL NAME` | `Total of Gross Salary` | `NP2` |
 
 Les extensions `.xlsx` et `.xls` binaire sont acceptées. Limites : 4 Mo, 2 000 lignes utiles, 128 colonnes utiles sur la feuille principale. Les formats Airtel et Huawei acceptent leurs en-têtes dans les 20 premières lignes. Les onglets de récapitulatif, de congés, de commissions et autres annexes ne sont pas cumulés à la paie principale. Les lignes de totaux sans identité ne créent pas de fiche.
@@ -22,18 +22,26 @@ Un matricule inconnu sans email est refusé. Créer ou compléter le dossier RH 
 
 Dans le parcours accompagné, un dossier connu par agence/matricule peut conserver un email vide avec `requested_access_mode=ASSISTED_PASSWORD` et `notification_mode=MANUAL`. Cela vaut aussi pour le format standard. L'absence d'email dans le fichier n'efface pas un email métier déjà renseigné. Un email fourni mais contradictoire reste une erreur. L'import du personnel v2 (feuille `salaries`, distincte du classeur de paie) ajoute `requested_access_mode` et `notification_mode` aux trois colonnes historiques ; le modèle v1 reste accepté.
 
-Sélectionner la période lors de l’import : elle est appliquée aux lignes natives. Une feuille Huawei nommée par un mois anglais (avec année facultative) doit correspondre au mois sélectionné. En l’absence d’année dans la feuille, l’année sélectionnée fait foi ; le nom du fichier ne fixe pas la période.
+Sélectionner la période lors de l’import. Les lignes natives héritent de cette période. Une feuille Airtel mensuelle comme `SALAIRE NOVEMBRE AIRTEL` et une feuille Huawei nommée par un mois anglais (avec année facultative) doivent correspondre au mois sélectionné. En l’absence d’année dans la feuille, vérifier l’année choisie avant publication. Le nom du fichier ne fixe pas la période. Un classeur qui contient à la fois `Recap global` et une feuille Airtel mensuelle est refusé pour éviter une sélection ambiguë.
 
 Après import, vérifier le rapport, les lignes valides et la liste des destinataires, puis confirmer la publication. C’est la publication qui rend les fiches visibles dans les espaces salariés et déclenche les notifications du circuit existant. L’upload seul ne publie rien. Les lignes invalides ne sont pas distribuées.
 
 Le rapport distingue les fiches publiées, les emails acceptés/échoués et les salariés à informer manuellement. Le mode manuel ne provisionne pas d'accès Auth et n'envoie aucun message. L'accès doit être préparé séparément selon le [guide d'accès accompagné](assisted-employee-access.md). Le bouton de copie produit une annonce générique à transmettre par l'opérateur ; aucune réception WhatsApp n'est attestée. Les notifications historiques sans rattachement à l'import ne sont pas attribuables dans les nouveaux compteurs email par import.
+
+## Huawei — 13ᵉ mois après un stage
+
+Si une ligne de paie validée porte encore un ancien identifiant de stage introuvable dans l’agence, conservez la colonne `ID` et ajoutez une colonne `Matricule actuel` à la feuille mensuelle. Saisissez le matricule confirmé par les RH au format texte pour conserver les zéros initiaux. Laissez cette colonne vide pour les autres salariés. Réimportez le fichier et vérifiez les destinataires avant publication.
+
+Le dossier de destination doit être actif dans la même agence. Son nom doit correspondre à `HRMS OFFICAL NAME` après normalisation des espaces et de la casse. Un nom seul ne sélectionne jamais un dossier. Un ID d’origine déjà attribué à un autre dossier, un email contradictoire, un matricule actuel inconnu ou un doublon bloquent la ligne. Aucune correspondance permanente ni nouveau compte n’est créé par ce rapprochement.
+
+Si une personne apparaît sur une ligne de stage et une ligne de salarié, les deux lignes visant son matricule sont refusées. Faites valider par la paie une ligne unique avec le prorata déjà inclus dans les montants définitifs. La rubrique `13th month` apparaît sur la fiche sans être ajoutée à nouveau à `NP2`. La colonne de rapprochement ne figure pas sur la fiche.
 
 ## Rubriques et retenues
 
 - Airtel : les retenues affichées totalisent `CNAPS 1%`, `OSTIE 1%`, `IRSA` et `Déduction avance`. Les abattements et ajouts nets restent des rubriques distinctes ; `Préavis à déduire` est informatif car déjà intégré au brut source.
 - Huawei : elles totalisent `CNaPS Employee 1%`, `OSTIE Employee 1%`, `Individual Income tax IRSA`, `Cash advance` et l’éventuelle régularisation `Total PO amount before TAX (...)`. Les cotisations employeur restent informatives. `NP2` est le net final incluant l’allocation familiale ; `Net pay` est conservé comme information intermédiaire.
 - Le total des retenues n’est pas déduit de `brut - net`, car les deux formats peuvent contenir des ajouts nets. Les jours, heures, taux, salaires de référence et sous-totaux sont des informations textuelles, sans être ajoutés aux gains. Les rubriques monétaires reconnues sont reprises comme éléments de paie. Une rubrique nouvelle reste informative : faire vérifier son interprétation avant de s’appuyer sur elle comme gain ou retenue.
-- Les coordonnées de paiement et les frais de transfert Airtel ne remplacent pas le net salarial et ne sont pas copiés dans les rubriques du salarié.
+- Les coordonnées de paiement, `DEP Source` et les frais de transfert Airtel sont exclus des rubriques du salarié. Le net diffusé est toujours `Salaire Net`, même si le montant transféré diffère. Les colonnes `Frais d'envoi` et `Frais de retrait` peuvent être répétées dans la section de paiement Airtel. Les erreurs Excel restent contrôlées sur chaque exemplaire. Tout autre en-tête dupliqué bloque l’import.
 
 ## Maintenance
 

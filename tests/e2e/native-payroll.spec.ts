@@ -9,8 +9,11 @@ import {
   signInAsE2EUser,
 } from "./helpers/supabase-fixtures";
 
-for (const format of ["airtel", "huawei"] as const) {
-  test(`${format} native workbook publishes to the existing employee space and PDF`, async ({ page }) => {
+for (const scenario of ["airtel", "huawei", "huawei-former-intern"] as const) {
+  test(`${scenario} native workbook publishes to the existing employee space and PDF`, async ({ page }) => {
+    const format = scenario === "airtel" ? "airtel" : "huawei";
+    const brand = format === "airtel" ? "smilebox" : "madajob";
+    const logo = format === "airtel" ? "smilebox.png" : "madajob-logo.png";
     test.setTimeout(150_000);
     const fixture = await createPayrollE2EFixture();
     const employeeName = `Synthetic ${format} Employee`;
@@ -20,6 +23,8 @@ for (const format of ["airtel", "huawei"] as const) {
     const quantityLabel = format === "airtel" ? "JOURS TRAVAILLES" : "DAYS WORKED";
 
     try {
+      const agency = await fixture.admin.from("agencies").update({ managing_entity: brand }).eq("id", fixture.agencyId);
+      expect(agency.error).toBeNull();
       const employee = await fixture.admin.from("employees").insert({
         agency_id: fixture.agencyId, employee_id: employeeId,
         email: fixture.employeeEmail, full_name: employeeName,
@@ -40,26 +45,52 @@ for (const format of ["airtel", "huawei"] as const) {
         "OSTIE Employee 1%": 12_000, "Individual Income Tax IRSA": 30_000,
         "CASH ADVANCE": 25_000, "TRANSPORT ALLOWANCE": 200_000, "DAYS WORKED": 22,
       };
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([
-        ["SYNTHETIC PAYROLL JUNE 2026"], [], [], Object.keys(row), Object.values(row),
-      ]), format === "airtel" ? "Recap global" : "JUNE");
-      const buffer = XLSX.write(workbook, { type: "buffer", bookType: format === "airtel" ? "xlsx" : "biff8" }) as Buffer;
-      if (format === "huawei") expect(buffer.subarray(0, 8).toString("hex")).toBe("d0cf11e0a1b11ae1");
+      if (scenario === "huawei-former-intern") {
+        row.ID = "OLD-INTERNSHIP";
+        row["Matricule actuel"] = employeeId;
+        row["13th month"] = 42_000;
+      }
+      const transition = scenario === "huawei-former-intern";
+      const upload = async (rows: typeof row[]) => {
+        const workbook = XLSX.utils.book_new();
+        const sheet = XLSX.utils.aoa_to_sheet([
+          ["SYNTHETIC PAYROLL"], [], [], Object.keys(rows[0]),
+          ...Array.from({ length: transition ? 28 : 0 }, () => []),
+          ...rows.map((entry) => Object.values(entry)),
+        ]);
+        XLSX.utils.book_append_sheet(workbook, sheet, format === "airtel" ? "SALAIRE JUIN AIRTEL " : transition ? "DECEMBER 2026" : "JUNE");
+        const buffer = XLSX.write(workbook, { type: "buffer", bookType: format === "airtel" ? "xlsx" : "biff8" }) as Buffer;
+        if (format === "huawei") expect(buffer.subarray(0, 8).toString("hex")).toBe("d0cf11e0a1b11ae1");
+        await page.getByLabel("Début de période").fill(transition ? "2026-12-01" : fixture.periodStart);
+        await page.getByLabel("Fin de période").fill(transition ? "2026-12-31" : fixture.periodEnd);
+        await page.getByLabel("Fichier Excel").setInputFiles({
+          name: `synthetic-${format}.${format === "airtel" ? "xlsx" : "xls"}`,
+          mimeType: format === "airtel" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/vnd.ms-excel",
+          buffer,
+        });
+        await page.getByRole("button", { name: "Importer", exact: true }).click();
+        await page.waitForURL(/\/manager\/imports\/[0-9a-f-]+$/);
+      };
 
       await signInAsE2EUser(page, {
         email: fixture.manager.email, password: fixture.password,
         targetPath: "/manager/imports", expectedPath: /\/manager\/imports$/,
       });
-      await page.getByLabel("Début de période").fill(fixture.periodStart);
-      await page.getByLabel("Fin de période").fill(fixture.periodEnd);
-      await page.getByLabel("Fichier Excel").setInputFiles({
-        name: `synthetic-${format}.${format === "airtel" ? "xlsx" : "xls"}`,
-        mimeType: format === "airtel" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/vnd.ms-excel",
-        buffer,
-      });
-      await page.getByRole("button", { name: "Importer", exact: true }).click();
-      await page.waitForURL(/\/manager\/imports\/[0-9a-f-]+$/);
+      await expect(page.locator(`[data-brand="${brand}"] aside img[src*="${logo}"]:visible`)).toHaveCount(1);
+      await expect(page.locator("main header").first()).toContainText(
+        format === "airtel" ? "émises par Smilebox" : "émises par Madajob",
+      );
+      if (transition) {
+        const previous = { ...row };
+        delete previous["Matricule actuel"];
+        await upload(Array.from({ length: 6 }, (_, i) => ({ ...previous, ID: `OLD-${i}` })));
+        const report = page.getByLabel("Contrôle qualité");
+        await expect(report.getByText(/Pour un ancien ID de stage/)).toHaveCount(6);
+        for (const n of [33, 34, 35, 36, 37, 38]) await expect(report.getByText(String(n), { exact: true })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Publier", exact: true })).toHaveCount(0);
+        await page.goto(appUrl("/manager/imports"));
+      }
+      await upload([row]);
       const importId = page.url().split("/").at(-1)!;
       await expect(page.getByLabel("100 % des lignes sont valides.")).toBeVisible();
       await expect(page.getByRole("heading", { name: "Classement des colonnes" })).toHaveCount(0);
@@ -90,8 +121,17 @@ for (const format of ["airtel", "huawei"] as const) {
         targetPath: "/employee/payslips", expectedPath: /\/employee\/payslips$/,
       });
       await expect(page.getByRole("heading", { name: "Mes fiches de paie" })).toBeVisible();
-      const payslip = page.getByRole("article", { name: `Fiche de paie ${formatPeriod(fixture.periodStart, fixture.periodEnd)}` });
+      const payslip = page.getByRole("article", { name: `Fiche de paie ${formatPeriod(transition ? "2026-12-01" : fixture.periodStart, transition ? "2026-12-31" : fixture.periodEnd)}` });
       await expect(payslip.getByRole("heading", { name: employeeName })).toBeVisible();
+      await expect(payslip.locator(`header img[src*="${logo}"]`)).toBeVisible();
+      await expect(payslip).toContainText(format === "airtel" ? "Fiche émise par Smilebox" : "Fiche émise par Madajob");
+      if (scenario === "huawei-former-intern") {
+        await expect(payslip).toContainText("13th month");
+        await expect(payslip).not.toContainText("OLD-INTERNSHIP");
+      }
+      await page.emulateMedia({ media: "print" });
+      await expect(payslip.locator(`header img[src*="${logo}"]`)).toBeVisible();
+      await page.emulateMedia({ media: "screen" });
       const formattedNet = new Intl.NumberFormat("fr-MG", { style: "currency", currency: "MGA", maximumFractionDigits: 0 }).format(net);
       await expect(payslip.getByText(formattedNet, { exact: true })).toBeVisible();
       await expect(payslip.getByText(detailLabel, { exact: true })).toBeVisible();

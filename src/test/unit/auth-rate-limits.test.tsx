@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/components/brand/BrandLogo", () => ({ BrandLogo: () => null, BrandMark: () => null }));
 vi.mock("@/components/marketing/Reveal", () => ({ Reveal: ({ children }: { children: React.ReactNode }) => children }));
-vi.mock("@/lib/employees/activation", () => ({ isInvitationToken: () => false, getInvitationAvailability: vi.fn() }));
+vi.mock("@/lib/employees/activation", () => ({ isInvitationToken: () => false, getInvitationPresentation: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: vi.fn() }));
 
 import LoginPage from "@/app/auth/login/page";
