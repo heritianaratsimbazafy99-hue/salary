@@ -12,6 +12,7 @@ import { notFound, redirect } from "next/navigation";
 import { ColumnMappingForm } from "@/components/imports/ColumnMappingForm";
 import { ImportReport } from "@/components/imports/ImportReport";
 import { PayslipPreviewTable } from "@/components/imports/PayslipPreviewTable";
+import { PublicationTracking, TRACKING_SECTION_ID } from "@/components/imports/PublicationTracking";
 import { RetryNotificationsButton } from "@/components/imports/RetryNotificationsButton";
 import { ResendInvitationsButton } from "@/components/imports/ResendInvitationsButton";
 import { PublishImportButton } from "@/components/imports/PublishImportButton";
@@ -23,11 +24,19 @@ import { formatPeriod } from "@/components/ui/format";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Panel } from "@/components/ui/Surface";
 import { getCurrentAgencyScopedActor } from "@/lib/admin/auth";
+import { loadBrandScope } from "@/lib/brand/scope";
 import {
   AUTH_REQUIRED_ERROR_MESSAGE,
   FORBIDDEN_ERROR_MESSAGE,
   assertCanManagePayrollForAgency,
 } from "@/lib/admin/permissions";
+import {
+  loadPublicationTracking,
+  parsePageNumber,
+  parseTrackingFilter,
+  type TrackingFilter,
+  type TrackingRow,
+} from "@/lib/payroll/publication-tracking";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +46,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 type PageProps = {
   params: Promise<{ importId: string }>;
-  searchParams?: Promise<{ publication?: string }>;
+  searchParams?: Promise<{ publication?: string; filtre?: string; page?: string }>;
 };
 
 const PENDING_STATUSES = ["UPLOADED", "NEEDS_MAPPING", "READY_FOR_PREVIEW"];
@@ -104,7 +113,10 @@ type PreviewRow = {
 
 export default async function ImportDetailPage({ params, searchParams }: PageProps) {
   const { importId } = await params;
-  const publicationOutcome = (await searchParams)?.publication;
+  const query = await searchParams;
+  const publicationOutcome = query?.publication;
+  const trackingFilter = parseTrackingFilter(query?.filtre);
+  const trackingPage = parsePageNumber(query?.page);
   const normalizedImportId = importId.trim();
   if (!UUID_PATTERN.test(normalizedImportId)) {
     notFound();
@@ -134,12 +146,22 @@ export default async function ImportDetailPage({ params, searchParams }: PagePro
     previewRows.flatMap((row) => Object.keys(row.rawUnknownColumns)),
   );
   const mappedColumns = await loadMappedColumns(supabase, actor.agencyId, allUnknownColumns);
+  // Names the issuing entity in the announcement the manager copies; null (neutral wording) if unknown.
+  const issuer = (await loadBrandScope(supabase)).byAgency.get(actor.agencyId) ?? null;
   const unknownColumns = allUnknownColumns.filter((column) => !mappedColumns.has(column));
 
   const isPublished = ["PUBLISHED", "SUPERSEDED"].includes(payrollImport.status);
   const summaryResponse = isPublished ? await supabase.rpc("payroll_publication_summary", { p_import_id: payrollImport.id }) : null;
   const parsedSummary = PayrollPublicationSummarySchema.safeParse(summaryResponse?.error ? null : summaryResponse?.data);
   const summary = parsedSummary.success ? parsedSummary.data : null;
+  const tracking = isPublished ? await loadTrackingSafely(supabase, payrollImport.id, payrollImport.agencyId) : null;
+  const trackingHref = ({ filter, page }: { filter: TrackingFilter; page: number }) => {
+    const params = new URLSearchParams();
+    if (filter !== "all") params.set("filtre", filter);
+    if (page > 1) params.set("page", String(page));
+    const search = params.toString();
+    return `/manager/imports/${payrollImport.id}${search ? `?${search}` : ""}#${TRACKING_SECTION_ID}`;
+  };
   const isPending = PENDING_STATUSES.includes(payrollImport.status);
   const review = payrollImport.status === "READY_FOR_PREVIEW" ? await loadReview(supabase, payrollImport.id) : null;
 
@@ -199,8 +221,21 @@ export default async function ImportDetailPage({ params, searchParams }: PagePro
               {summary.departedWithoutAccountCount ? <div><dt>Salariés partis non notifiés (sans compte)</dt><dd>{summary.departedWithoutAccountCount}</dd></div> : null}
             </dl> : <p className="mb-4 text-sm">Le résumé des notifications est temporairement indisponible.</p>}
             <div className="grid gap-4 md:grid-cols-2">
-              <ManualPayrollAnnouncement /><ResendInvitationsButton importId={payrollImport.id} />
+              <ManualPayrollAnnouncement entity={issuer} /><ResendInvitationsButton importId={payrollImport.id} />
               <RetryNotificationsButton importId={payrollImport.id} />
+            </div>
+            <div className="mt-6 border-t border-border pt-5">
+              <h3 className="font-display text-base font-semibold">Suivi par salarié</h3>
+              <p className="mb-4 mt-1 text-sm text-muted-foreground">Notification, activation du compte et consultation de chaque fiche publiée par cet import.</p>
+              {tracking ? (
+                <PublicationTracking
+                  exportScope={{ agencyId: payrollImport.agencyId, importId: payrollImport.id }}
+                  filter={trackingFilter}
+                  hrefFor={trackingHref}
+                  page={trackingPage}
+                  rows={tracking}
+                />
+              ) : <p className="text-sm">Le suivi par salarié est temporairement indisponible. Rechargez la page dans un instant.</p>}
             </div>
           </Panel>
         ) : null}
@@ -448,6 +483,18 @@ function toCount(value: unknown): number {
 
 function uniqueSortedColumns(columns: string[]) {
   return Array.from(new Set(columns)).sort((left, right) => left.localeCompare(right));
+}
+
+async function loadTrackingSafely(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  importId: string,
+  agencyId: string,
+): Promise<TrackingRow[] | null> {
+  try {
+    return (await loadPublicationTracking(supabase, { agencyId, importId })).rows;
+  } catch {
+    return null;
+  }
 }
 
 async function loadReview(supabase: Awaited<ReturnType<typeof createClient>>, importId: string): Promise<PublicationReview | null> {

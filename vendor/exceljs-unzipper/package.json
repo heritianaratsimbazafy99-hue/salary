@@ -1,0 +1,10 @@
+{
+  "name": "@salary/exceljs-unzipper",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Streaming ZIP reader adapter for ExcelJS 4.4",
+  "main": "index.cjs",
+  "dependencies": {
+    "unzipper-core": "npm:unzipper@0.12.5"
+  }
+}

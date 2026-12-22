@@ -4,9 +4,10 @@ import { requireCanAdministerHrAccess } from "../admin/auth";
 import { toCsv } from "../payroll/csv";
 import { createAdminClient } from "../supabase/admin";
 import { createClient } from "../supabase/server";
+import type { DirectoryEntry } from "./employees";
 import { hrRpcErrorMessage } from "./errors";
-import { CONTRACT_TYPE_LABEL, EMPLOYEE_STATUS_LABEL, LEAVE_TYPE_LABEL, type HrContractType, type HrEmployeeStatus, type HrLeaveType } from "./labels";
-import { REPLACEMENT_STATUS_LABEL, type HrReplacementStatus } from "./planning";
+import { CONTRACT_TYPE_LABEL, EMPLOYEE_STATUS_LABEL, LEAVE_TYPE_LABEL, type HrContractType, type HrLeaveType } from "./labels";
+import { REPLACEMENT_STATUS_LABEL, type ReplacementEntry } from "./planning";
 
 export type DashboardSite = {
   site_id: string; site_name: string; site_code: string; headcount: number; assigned: number; absence_days: number | null;
@@ -53,8 +54,43 @@ export async function getDashboard(input: { agencyId?: string; month?: string } 
 export const HR_REPORT_KINDS = ["workforce", "leaves", "replacements"] as const;
 export type HrReportKind = (typeof HR_REPORT_KINDS)[number];
 
-type DirectoryRow = { matricule: string; full_name: string; job_title: string | null; department_name: string | null; site_name: string | null; team_name: string | null;
-  manager_name: string | null; status: HrEmployeeStatus | null; contract_type: HrContractType | null; contract_start: string | null; contract_end: string | null };
+type LeaveRow = { matricule: string; full_name: string; site_name: string | null; leave_type: HrLeaveType; start_date: string; end_date: string; days_in_period: number; leave_request_id: string };
+
+const REPORT_ROW_LIMIT = 5000;
+
+export class HrReportLimitError extends Error {
+  constructor() {
+    super("Export limité à 5 000 lignes. Réduisez la sélection.");
+  }
+}
+
+/** Use the first page's total as a fixed bound. Reject inconsistent pages rather than serving a partial CSV. */
+async function reportRows<T>(
+  loadPage: (offset: number) => Promise<{ entries: T[]; count: number | null }>,
+  key: (entry: T) => string,
+  include?: (entry: T) => boolean,
+): Promise<T[]> {
+  const rows: T[] = [];
+  const seen = new Set<string>();
+  let total: number | undefined;
+  do {
+    const { entries, count } = await loadPage(seen.size);
+    if (count === null || !Number.isSafeInteger(count)) throw new Error("Export impossible.");
+    total ??= count;
+    if (count !== total || seen.size + entries.length > total || (!entries.length && seen.size < total)) {
+      throw new Error("Données modifiées pendant l’export.");
+    }
+    if (!include && total > REPORT_ROW_LIMIT) throw new HrReportLimitError();
+    for (const entry of entries) {
+      const id = key(entry);
+      if (!id || seen.has(id)) throw new Error("Données modifiées pendant l’export.");
+      seen.add(id);
+      if (!include || include(entry)) rows.push(entry);
+      if (rows.length > REPORT_ROW_LIMIT) throw new HrReportLimitError();
+    }
+  } while (seen.size < total);
+  return rows;
+}
 
 /**
  * Builds a CSV for the caller's scope. Workforce and replacements follow the
@@ -65,13 +101,12 @@ export async function buildReportCsv(kind: HrReportKind, input: { agencyId?: str
   const client = await createClient();
   const agencyId = input.agencyId && uuid.safeParse(input.agencyId).success ? input.agencyId : null;
   if (kind === "workforce") {
-    const rows: DirectoryRow[] = [];
-    for (let offset = 0; offset < 5000; offset += 100) {
+    const rows = await reportRows<DirectoryEntry>(async (offset) => {
       const { data, error } = await client.rpc("hr_employee_directory", { p_agency_id: agencyId, p_limit: 100, p_offset: offset });
-      if (error) throw new Error("Export impossible.");
-      rows.push(...((data ?? []) as DirectoryRow[]));
-      if ((data ?? []).length < 100) break;
-    }
+      if (error || !Array.isArray(data)) throw new Error("Export impossible.");
+      const entries = data as DirectoryEntry[];
+      return { entries, count: Number(entries[0]?.total_count ?? 0) };
+    }, (entry) => entry.employee_id);
     return {
       rows: rows.length,
       csv: toCsv(["Matricule", "Nom", "Poste", "Département", "Site", "Équipe", "Responsable", "Statut", "Contrat", "Début", "Fin"],
@@ -80,19 +115,27 @@ export async function buildReportCsv(kind: HrReportKind, input: { agencyId?: str
     };
   }
   if (kind === "leaves") {
-    const { data, error } = await client.rpc("hr_export_approved_leaves", { p_agency_id: agencyId, p_from: input.from, p_to: input.to });
-    if (error) throw new Error("Export impossible.");
-    const rows = (data ?? []) as Array<{ matricule: string; full_name: string; site_name: string | null; leave_type: HrLeaveType; start_date: string; end_date: string; days_in_period: number; leave_request_id: string }>;
+    const rows = await reportRows<LeaveRow>(async (offset) => {
+      const { data, error, count } = await client
+        .rpc("hr_export_approved_leaves", { p_agency_id: agencyId, p_from: input.from, p_to: input.to }, { count: "exact" })
+        .order("matricule").order("start_date").order("leave_request_id")
+        .range(offset, offset + 499);
+      if (error || !Array.isArray(data)) throw new Error("Export impossible.");
+      return { entries: data as LeaveRow[], count };
+    }, (entry) => entry.leave_request_id);
     return {
       rows: rows.length,
       csv: toCsv(["Matricule", "Nom", "Site", "Type", "Début", "Fin", `Jours ouvrés du ${input.from} au ${input.to}`, "Référence congé"],
         rows.map((r) => [r.matricule, r.full_name, r.site_name ?? "", LEAVE_TYPE_LABEL[r.leave_type], r.start_date, r.end_date, r.days_in_period, r.leave_request_id])),
     };
   }
-  const { data, error } = await client.rpc("hr_list_replacements", { p_agency_id: agencyId, p_status: null, p_limit: 500, p_offset: 0 });
-  if (error) throw new Error("Export impossible.");
-  const rows = ((data ?? []) as Array<{ site_name: string; absent_name: string; replacement_name: string | null; start_date: string; end_date: string; status: HrReplacementStatus }>)
-    .filter((r) => r.start_date <= input.to && r.end_date >= input.from);
+  // The RPC paginates the whole accessible history before the period filter.
+  const rows = await reportRows<ReplacementEntry>(async (offset) => {
+    const { data, error } = await client.rpc("hr_list_replacements", { p_agency_id: agencyId, p_status: null, p_limit: 500, p_offset: offset });
+    if (error || !Array.isArray(data)) throw new Error("Export impossible.");
+    const entries = data as ReplacementEntry[];
+    return { entries, count: Number(entries[0]?.total_count ?? 0) };
+  }, (entry) => entry.id, (entry) => entry.start_date <= input.to && entry.end_date >= input.from);
   return {
     rows: rows.length,
     csv: toCsv(["Site", "Collaborateur absent", "Remplaçant", "Début", "Fin", "Statut"],

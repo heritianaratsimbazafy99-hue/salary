@@ -6,8 +6,10 @@ import {
   FORBIDDEN_ERROR_MESSAGE,
   isAppRole,
 } from "@/lib/admin/permissions";
+import type { ManagingEntity } from "@/lib/brand/brand";
+import { loadBrandScope, type BrandScope } from "@/lib/brand/scope";
 
-type SupabaseEmployeeClient = Pick<SupabaseClient, "auth" | "from">;
+type SupabaseEmployeeClient = Pick<SupabaseClient, "auth" | "from" | "rpc">;
 
 type EmployeeProfileRow = {
   id?: unknown;
@@ -15,6 +17,7 @@ type EmployeeProfileRow = {
 };
 
 type EmployeePayslipDbRow = {
+  agency_id?: unknown;
   current_version?: unknown;
   employee?: unknown;
   id?: unknown;
@@ -52,6 +55,12 @@ export type EmployeePayslip = {
   employeeName: string;
   grossAmount: number;
   id: string;
+  /**
+   * Entity of the group that runs the payslip's agency, i.e. its issuer; null
+   * when unknown, in which case the document carries the Groupe TRIO brand.
+   * Read from the agency's current attribution, not snapshotted at publication.
+   */
+  managingEntity: ManagingEntity | null;
   netAmount: number;
   payItems: Array<
     | { id: string; label: string; category: string; amount: number }
@@ -65,6 +74,7 @@ export type EmployeePayslip = {
 
 const EMPLOYEE_PAYSLIP_COLUMNS = `
   id,
+  agency_id,
   period_start,
   period_end,
   published_at,
@@ -84,21 +94,27 @@ export async function loadEmployeePayslips(
 ): Promise<EmployeePayslip[]> {
   const profile = await loadCurrentEmployeeProfile(supabase);
 
-  const { data, error } = await supabase
-    .from("payslips")
-    .select(EMPLOYEE_PAYSLIP_COLUMNS)
-    .not("current_version_id", "is", null)
-    .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
-    .eq("employee.profile_id", profile.id)
-    .order("period_start", { ascending: false })
-    .order("published_at", { ascending: false });
+  // Employees cannot read `agencies` under RLS: the issuer of each payslip comes
+  // from the brand RPC. It is cosmetic and never throws, so a failed lookup
+  // only downgrades the documents to the group brand.
+  const [{ data, error }, brandScope] = await Promise.all([
+    supabase
+      .from("payslips")
+      .select(EMPLOYEE_PAYSLIP_COLUMNS)
+      .not("current_version_id", "is", null)
+      .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+      .eq("employee.profile_id", profile.id)
+      .order("period_start", { ascending: false })
+      .order("published_at", { ascending: false }),
+    loadBrandScope(supabase),
+  ]);
 
   if (error) {
     throw new Error("Impossible de charger les fiches de paie.");
   }
 
   const rows = Array.isArray(data) ? (data as EmployeePayslipDbRow[]) : [];
-  return rows.map((row) => mapEmployeePayslip(row, profile.id));
+  return rows.map((row) => mapEmployeePayslip(row, profile.id, brandScope.byAgency));
 }
 
 async function loadCurrentEmployeeProfile(supabase: SupabaseEmployeeClient) {
@@ -130,7 +146,11 @@ async function loadCurrentEmployeeProfile(supabase: SupabaseEmployeeClient) {
   };
 }
 
-function mapEmployeePayslip(row: EmployeePayslipDbRow, profileId: string): EmployeePayslip {
+function mapEmployeePayslip(
+  row: EmployeePayslipDbRow,
+  profileId: string,
+  entityByAgency: BrandScope["byAgency"],
+): EmployeePayslip {
   const employee = oneRelation<EmployeeRelation>(row.employee);
   const currentVersion = oneRelation<PayslipVersionRelation>(row.current_version);
   const snapshot = recordValue(currentVersion.snapshot_data) as SnapshotData;
@@ -144,6 +164,7 @@ function mapEmployeePayslip(row: EmployeePayslipDbRow, profileId: string): Emplo
     employeeName: requiredString(employee.full_name),
     grossAmount: requiredNumber(snapshot.grossAmount),
     id: requiredString(row.id),
+    managingEntity: (typeof row.agency_id === "string" ? entityByAgency.get(row.agency_id) : undefined) ?? null,
     netAmount: requiredNumber(snapshot.netAmount),
     payItems: mapPayItems(currentVersion.pay_items),
     periodEnd: requiredString(row.period_end),

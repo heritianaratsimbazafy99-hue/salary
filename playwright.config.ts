@@ -20,7 +20,7 @@ const localSupabaseServiceRoleKey =
 const localResendApiKey = process.env.RESEND_API_KEY ?? ["re", "local_e2e_resend_key_placeholder"].join("_");
 // Local placeholder for the Vercel Cron bearer (not a real secret; production sets its own).
 const localCronSecret = process.env.CRON_SECRET ?? ["local", "e2e", "cron", "bearer", "placeholder", "0001"].join("-");
-const localResendFromEmail = process.env.RESEND_FROM_EMAIL ?? "MadajobPay <no-reply@local.test>";
+const localResendFromEmail = process.env.RESEND_FROM_EMAIL ?? "TrioPay <no-reply@local.test>";
 const useProductionBuild = process.env.PLAYWRIGHT_USE_PRODUCTION_BUILD === "1";
 // Opt-in fallback when the host cannot bind Turbopack’s internal worker port.
 const useWebpack = process.env.PLAYWRIGHT_USE_WEBPACK === "1";

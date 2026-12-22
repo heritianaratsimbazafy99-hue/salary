@@ -3,6 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AgencyScopedActor } from "@/lib/admin/auth";
 import { assertCanManagePayrollForAgency } from "@/lib/admin/permissions";
+import { loadAgencyManagingEntity } from "@/lib/notifications/resend";
 import { EMAIL_DELIVERY_UNCONFIRMED, EmailDeliveryError, sendPayslipPublishedEmail } from "@/lib/notifications/resend-server";
 import {
   EMAIL_SEND_IN_PROGRESS,
@@ -50,6 +51,8 @@ export async function retryImportNotifications(input: {
   const admin = input.createWriteSupabase();
   const { data: agency, error: agencyError } = await admin.from("agencies").select("is_active").eq("id", input.actor.agencyId).single();
   if (agencyError || !agency?.is_active) throw new PublishConflictError("INACTIVE_AGENCY");
+  // Separate best-effort read: branding must never turn into an agency error.
+  const entity = await loadAgencyManagingEntity(admin, input.actor.agencyId);
   const notifications = await loadPublishedPayslipNotifications(admin, { agencyId: input.actor.agencyId, importId: input.importId, includeFailed: true });
   const periodStart = typeof payrollImport.period_start === "string" ? payrollImport.period_start : undefined;
   // `pending`: queued by a publication too recent to be resumed safely.
@@ -88,6 +91,7 @@ export async function retryImportNotifications(input: {
     try {
       const delivery = await sendPayslipPublishedEmail({
         to: employee.email, employeeName: employee.full_name, periodStart,
+        ...(entity ? { entity } : {}),
         idempotencyKey: payslipNotificationIdempotencyKey(notification.id, notification.pending ? null : notification.failedAt),
       });
       if (delivery.error || !delivery.data?.id) throw new EmailDeliveryError(true);

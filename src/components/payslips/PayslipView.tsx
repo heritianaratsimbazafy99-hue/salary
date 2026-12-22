@@ -17,10 +17,12 @@ import {
   Wallet,
 } from "lucide-react";
 
+import { BrandMark } from "@/components/brand/BrandLogo";
 import { DonutChart, StackedBar } from "@/components/ui/Charts";
 import { formatMga, formatMonthLong } from "@/components/ui/format";
 import { Avatar } from "@/components/ui/Surface";
 import { toneTile, type Tone } from "@/components/ui/tones";
+import { GROUP_BRAND, brandDisplayName, brandKeyFor, type ManagingEntity } from "@/lib/brand/brand";
 import styles from "./PayslipView.module.css";
 
 type PayItemBase = {
@@ -40,6 +42,11 @@ type Props = {
   deductionsTotal: number;
   netAmount: number;
   payItems: PayItem[];
+  /**
+   * Entity of the group that runs the payslip's agency. The document carries
+   * its palette and names it as issuer; null or omitted means Groupe TRIO.
+   */
+  managingEntity?: ManagingEntity | null;
   /** Net variation versus the previous published period, when known. */
   comparison?: { previousLabel: string; delta: number };
 };
@@ -66,6 +73,7 @@ export function PayslipView({
   deductionsTotal,
   netAmount,
   payItems,
+  managingEntity = null,
   comparison,
 }: Props) {
   const amountItems = payItems.filter((item): item is PayItemBase & { amount: number } => item.amount !== undefined);
@@ -74,35 +82,54 @@ export function PayslipView({
   const notes = payItems.filter((item): item is PayItemBase & { text: string } => item.amount === undefined);
   const netShare = grossAmount > 0 ? Math.max(0, Math.min(1, netAmount / grossAmount)) : 0;
   const scale = Math.max(1, grossAmount, ...amountItems.map((item) => Math.abs(item.amount)));
+  const brandKey = brandKeyFor(managingEntity);
 
+  // `data-brand` gives the document its issuer's palette whatever theme surrounds it.
   return (
     <article
       aria-label={`Fiche de paie ${periodLabel}`}
       className={`${styles.document} animate-rise overflow-hidden rounded-[1.75rem] border border-border/80 bg-surface shadow-[var(--shadow-md)]`}
+      data-brand={brandKey}
     >
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border bg-surface-elevated px-5 py-5 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3.5">
-          <Avatar name={employeeName} size="lg" />
-          <div className="min-w-0">
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
-              Version publiée
-            </p>
-            <h2 className="font-display text-xl font-bold tracking-tight [overflow-wrap:anywhere]">{employeeName}</h2>
-            <p className="text-sm text-muted-foreground first-letter:uppercase">{periodLabel}</p>
-          </div>
-        </div>
-        <div className="flex flex-col items-end gap-2">
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-success/12 px-3 py-1 text-xs font-bold text-success">
-            <BadgeCheck className="size-3.5" aria-hidden="true" />
-            Publiée
-          </span>
-          {/* Only repeat the month when the period label does not already say it. */}
-          {periodStart && formatMonthLong(periodStart) !== periodLabel ? (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold capitalize text-muted-foreground">
-              <CalendarClock className="size-3.5" aria-hidden="true" />
-              {formatMonthLong(periodStart)}
+      <header className="border-b border-border bg-surface-elevated">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border/70 px-5 py-3 sm:px-6">
+          <p className="flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground">
+            <span aria-hidden="true" className="block size-7 shrink-0">
+              <BrandMark brand={brandKey} size={28} />
             </span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              Fiche émise par{managingEntity ? " " : " le "}
+              <strong className="font-semibold text-foreground">{brandDisplayName(managingEntity)}</strong>
+            </span>
+          </p>
+          {managingEntity ? (
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">{GROUP_BRAND.name}</p>
           ) : null}
+        </div>
+        <div className="flex flex-wrap items-start justify-between gap-4 px-5 py-5 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <Avatar name={employeeName} size="lg" />
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                Version publiée
+              </p>
+              <h2 className="font-display text-xl font-bold tracking-tight [overflow-wrap:anywhere]">{employeeName}</h2>
+              <p className="text-sm text-muted-foreground first-letter:uppercase">{periodLabel}</p>
+            </div>
+          </div>
+          <div className="flex flex-col items-end gap-2">
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-success/12 px-3 py-1 text-xs font-bold text-success">
+              <BadgeCheck className="size-3.5" aria-hidden="true" />
+              Publiée
+            </span>
+            {/* Only repeat the month when the period label does not already say it. */}
+            {periodStart && formatMonthLong(periodStart) !== periodLabel ? (
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold capitalize text-muted-foreground">
+                <CalendarClock className="size-3.5" aria-hidden="true" />
+                {formatMonthLong(periodStart)}
+              </span>
+            ) : null}
+          </div>
         </div>
       </header>
 

@@ -133,10 +133,11 @@ test("no-email employee activates privately, reads a published PDF, and recovery
     const review = page.getByRole("dialog", { name: "Vérifier avant publication" });
     await review.getByRole("checkbox").check();
     await review.getByRole("button", { name: "Confirmer la publication", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Copier l’annonce", exact: true })).toBeVisible();
+    // Publication, then the refreshed report with its per-recipient follow-up (cold compile in dev).
+    await expect(page.getByRole("button", { name: "Copier l’annonce", exact: true })).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: "Copier l’annonce", exact: true }).click();
     const announcement = await page.locator("html").getAttribute("data-copied-announcement");
-    expect(announcement).toBe(`Les nouvelles fiches sont disponibles dans votre espace MadajobPay : ${new URL(appUrl("/auth/login")).toString()}. Connectez-vous avec votre accès personnel.`);
+    expect(announcement).toBe(`Les nouvelles fiches émises par Madajob sont disponibles dans votre espace TrioPay : ${new URL(appUrl("/auth/login")).toString()}. Connectez-vous avec votre accès personnel.`);
     for (const privateValue of [name, matricule, phone, activation.identifier, activation.ticket, "1250000", ".pdf"]) expect(announcement).not.toContain(privateValue);
     expect((await fixture.admin.from("employee_invitations").select("id").eq("agency_id", fixture.agencyId)).data).toEqual([]);
     expect((await fixture.admin.from("notifications").select("id").eq("recipient_profile_id", profileId)).data).toEqual([]);

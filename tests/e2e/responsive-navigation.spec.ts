@@ -23,7 +23,7 @@ test("login exposes one meaningful h1 on mobile and desktop", async ({ page }) =
     await page.goto("/auth/login");
     const heading = page.getByRole("heading", { level: 1 });
     await expect(heading).toHaveCount(1);
-    await expect(heading).toHaveText("Connexion à MadajobPay");
+    await expect(heading).toHaveText("Connexion à TrioPay");
     await expect(heading).toBeVisible();
     await expectNoDocumentOverflow(page);
   }
@@ -75,7 +75,7 @@ for (const role of ["hr", "superAdmin"] as const) {
           const panel = nav.locator("#nav-more");
           await expect(panel.getByRole("link").first()).toBeFocused();
           const expectedPaths = [
-            "/hr/requests", "/hr/agency-requests", "/hr/employees/access-requests", "/hr/payroll-validations", "/hr/analytics", "/hr/exports", "/hr/agencies", "/hr/organisation", "/hr/users",
+            "/hr/requests", "/hr/agency-requests", "/hr/employees/access-requests", "/hr/payroll-validations", "/hr/payroll-tracking", "/hr/analytics", "/hr/exports", "/hr/agencies", "/hr/organisation", "/hr/users",
             ...(role === "superAdmin" ? ["/hr/access"] : []),
             "/hr/audit", ...(role === "superAdmin" ? ["/hr/operations"] : []), "/help",
           ];

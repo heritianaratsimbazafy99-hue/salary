@@ -9,6 +9,8 @@ describe("individual access link contract", () => {
     expect(link.search).toBe("");
     expect(parseAssistedAccessFragment(link.hash)).toEqual(credentials);
     expect(buildAssistedAccessWhatsAppMessage(link.href)).toContain("2 heures après sa création");
+    expect(buildAssistedAccessWhatsAppMessage(link.href)).toMatch(/^Voici votre lien individuel TrioPay pour choisir votre mot de passe : https:\/\/salary\.example\/auth\/employee\/activate#/);
+    expect(buildAssistedAccessWhatsAppMessage(link.href)).not.toMatch(/MadajobPay|Madajob|Smilebox/);
   });
   it("rejects malformed, duplicate, extra and oversized fragment values", () => {
     const good = new URL(buildAssistedAccessLink("https://salary.example", credentials)).hash;

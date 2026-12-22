@@ -26,7 +26,7 @@ const token = "a".repeat(72);
 const hash = createHash("sha256").update(token).digest("hex");
 const input = { token, email: "employee@example.test", appUrl: "https://paie.example.test" };
 
-function clients(overrides: { status?: string; expires_at?: string; email?: string } = {}) {
+function clients(overrides: { status?: string; expires_at?: string; email?: string; agency_id?: string; managing_entity?: string } = {}) {
   const invitation = {
     status: "PENDING",
     expires_at: new Date(Date.now() + 86_400_000).toISOString(),
@@ -92,6 +92,25 @@ describe("employee activation", () => {
       confirmationUrl: "https://paie.example.test/auth/callback?token_hash=auth-otp-proof",
     });
     expect(testClients.admin.rpc).not.toHaveBeenCalled();
+  });
+
+  it.each(["smilebox", "madajob"])("brands the proof email with the %s entity of the invitation's agency", async (entity) => {
+    // The shared query mock answers every table with this row, agencies included.
+    const testClients = clients({ agency_id: "agency-1", managing_entity: entity });
+    expect(await requestActivation(testClients)).toMatchObject({ status: "sent" });
+    expect(testClients.admin.from).toHaveBeenCalledWith("agencies");
+    expect(testClients.query.eq).toHaveBeenCalledWith("id", "agency-1");
+    expect(mocks.sendEmail).toHaveBeenCalledExactlyOnceWith({
+      to: input.email,
+      confirmationUrl: "https://paie.example.test/auth/callback?token_hash=auth-otp-proof",
+      entity,
+    });
+  });
+
+  it("sends the proof under the group brand when the agency has no readable entity", async () => {
+    const testClients = clients({ agency_id: "agency-1", managing_entity: "other" });
+    expect(await requestActivation(testClients)).toMatchObject({ status: "sent" });
+    expect(mocks.sendEmail.mock.calls[0][0]).not.toHaveProperty("entity");
   });
 
   it.each([

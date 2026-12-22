@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { requireCanManageHrReferential } from "@/lib/admin/auth";
 import { getPublicSupabaseConfig } from "@/lib/env.public";
+import { buildEmailChangeVerificationEmail, loadAgencyManagingEntity } from "@/lib/notifications/resend";
 import { sendHrNotificationEmail } from "@/lib/notifications/resend-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -76,8 +77,17 @@ export async function requestUnlinkedEmailVerification(requestId: string): Promi
   // Fragment keeps the bearer proof out of access logs and Referer headers.
   const link = new URL("/auth/email-change", getPublicSupabaseConfig().appUrl);
   link.hash = new URLSearchParams({ request: requestId, token }).toString();
-  const safeLink = link.toString().replace(/&/g, "&amp;").replace(/"/g, "&quot;");
-  await sendHrNotificationEmail({ to: data.email, subject: "Confirmez votre nouvelle adresse MadajobPay", html: `<p>Le service RH a approuvé une correction de votre adresse de connexion. Confirmez uniquement si cette demande vous concerne.</p><p><a href="${safeLink}">Vérifier ma nouvelle adresse</a></p><p>Ce lien expire dans 30 minutes. La confirmation modifie uniquement l’adresse de votre emploi et ne crée ni ne rattache de compte. Une invitation distincte sera nécessaire pour activer votre accès.</p>`, idempotencyKey: `employee-email/${requestId}/${hashEmailChangeToken(token)}` });
+  const entity = await requestManagingEntity(admin, requestId);
+  await sendHrNotificationEmail({ to: data.email, entity, ...buildEmailChangeVerificationEmail({ verificationUrl: link.toString(), entity }), idempotencyKey: `employee-email/${requestId}/${hashEmailChangeToken(token)}` });
+}
+/** Brand of the agency the request belongs to; best effort, group brand otherwise. */
+async function requestManagingEntity(admin: ReturnType<typeof createAdminClient>, requestId: string) {
+  try {
+    const { data } = await admin.from("agency_employee_change_requests").select("agency_id").eq("id", requestId).maybeSingle();
+    return await loadAgencyManagingEntity(admin, data?.agency_id);
+  } catch {
+    return null;
+  }
 }
 export async function confirmUnlinkedEmailChange(requestId: string, token: string): Promise<void> {
   if (!uuid.safeParse(requestId).success || !isEmailChangeToken(token)) throw new Error(FAILURE);

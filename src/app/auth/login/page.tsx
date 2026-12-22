@@ -19,9 +19,10 @@ import {
 import { z } from "zod";
 
 import { AuthHelpLink, LoginModeSwitch } from "@/components/auth/LoginModeSwitch";
-import { BrandLogo } from "@/components/brand/BrandLogo";
+import { BrandLogo, BrandMark } from "@/components/brand/BrandLogo";
 import { Reveal } from "@/components/marketing/Reveal";
 
+import { ENTITY_BRANDS, GROUP_BRAND, MANAGING_ENTITIES, PRODUCT_NAME } from "@/lib/brand/brand";
 import { buildMagicLinkOtpOptions } from "@/lib/auth/magic-link";
 import { magicLinkFailureCode } from "@/lib/auth/errors";
 import { getPublicSupabaseConfig } from "@/lib/env.public";
@@ -127,7 +128,7 @@ async function requestMagicLink(formData: FormData) {
 
 const REASSURANCE: Array<{ title: string; description: string; icon: typeof Lock }> = [
   {
-    title: "Sans mot de passe",
+    title: "Un lien, pas de mot de passe",
     description: "Un lien à usage unique, lié à votre adresse — rien à mémoriser.",
     icon: Fingerprint,
   },
@@ -137,8 +138,8 @@ const REASSURANCE: Array<{ title: string; description: string; icon: typeof Lock
     icon: Lock,
   },
   {
-    title: "Historique complet",
-    description: "Toutes vos fiches publiées, classées par période.",
+    title: "Aux couleurs de votre entité",
+    description: "Madajob ou Smilebox : votre espace reprend l'identité de qui vous gère.",
     icon: History,
   },
 ];
@@ -155,14 +156,14 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const sent = message?.tone === "success";
 
   return (
-    <main className="app-canvas min-h-dvh text-foreground lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+    <main className="app-canvas min-h-dvh text-foreground lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]" data-brand="trio">
       {/* Brand / reassurance panel (desktop) */}
       <aside className="sidebar-surface relative hidden overflow-hidden p-10 text-ink-foreground lg:flex lg:flex-col xl:p-14">
-        <div aria-hidden="true" className="aurora-blob -left-20 top-10 h-80 w-80 bg-teal/30" style={{ ["--aurora-dur" as string]: "22s" }} />
+        <div aria-hidden="true" className="aurora-blob -left-20 top-10 h-80 w-80 bg-primary/40" style={{ ["--aurora-dur" as string]: "22s" }} />
         <div aria-hidden="true" className="aurora-blob -bottom-24 right-0 h-80 w-80 bg-accent/20" style={{ ["--aurora-dur" as string]: "28s", animationDelay: "-8s" }} />
 
         <div className="relative flex items-center justify-between gap-4">
-          <BrandLogo inverted markSize={38} priority />
+          <BrandLogo brand="trio" inverted markSize={38} priority />
           <Link
             className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-ink-muted transition-colors hover:bg-ink-foreground/10 hover:text-ink-foreground"
             href="/"
@@ -173,13 +174,20 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         </div>
 
         <div className="relative my-auto max-w-lg py-12">
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-accent">Espace salarié</p>
-          <p className="mt-4 font-display text-4xl font-bold leading-[1.1] xl:text-5xl">
-            Un lien dans votre boîte mail, et vous y êtes.
+          <p className="section-index !text-ink-muted">{GROUP_BRAND.name} — Votre paie</p>
+          <p className="mt-6 font-display text-4xl font-bold leading-[1.04] tracking-[-0.03em] xl:text-[3.4rem]">
+            <span className="line-mask">
+              <span className="line-rise">Un lien dans votre boîte mail,</span>
+            </span>
+            <span className="line-mask">
+              <span className="line-rise font-serif font-medium italic text-accent" style={{ ["--i" as string]: 1 }}>
+                et vous y êtes.
+              </span>
+            </span>
           </p>
-          <p className="mt-5 text-base leading-7 text-ink-muted">
+          <p className="mt-6 text-base leading-7 text-ink-muted">
             La connexion par lien magique ouvre votre espace personnel selon votre rôle — salarié,
-            manager d&apos;agence ou RH centrale.
+            manager d&apos;agence ou RH du groupe.
           </p>
 
           {/* Animated flow: email → magic link → payslips */}
@@ -219,6 +227,18 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             ))}
           </ul>
         </div>
+
+        <p className="relative flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-ink-foreground/10 pt-6 text-sm font-semibold">
+          <span className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-muted">Opéré par</span>
+          {MANAGING_ENTITIES.map((entity) => (
+            <span className="inline-flex items-center gap-2" key={entity}>
+              <span className="block size-6 overflow-hidden rounded-md bg-ink-foreground">
+                <BrandMark brand={entity} size={24} />
+              </span>
+              {ENTITY_BRANDS[entity].name}
+            </span>
+          ))}
+        </p>
       </aside>
 
       {/* Form panel */}
@@ -227,7 +247,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <div className="brand-gradient relative overflow-hidden px-5 pb-16 pt-5 text-primary-foreground lg:hidden">
           <div aria-hidden="true" className="absolute -right-12 -top-12 size-48 rounded-full border-[22px] border-primary-foreground/[0.07]" />
           <div className="relative flex items-center justify-between gap-3">
-            <BrandLogo inverted markSize={32} />
+            <BrandLogo brand="trio" inverted markSize={32} />
             <Link className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-primary-foreground/80" href="/">
               <ArrowLeft className="size-4" aria-hidden="true" />
               Accueil
@@ -259,10 +279,10 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               </span>
             </div>
           ) : (
-            <BrandLogo markOnly href={null} markSize={48} priority />
+            <BrandLogo brand="trio" markOnly href={null} markSize={48} priority />
           )}
           <h1 className="mt-5 font-display text-2xl font-bold tracking-tight sm:text-3xl">
-            Connexion à MadajobPay
+            Connexion à {PRODUCT_NAME}
           </h1>
           <LoginModeSwitch current="email" />
           <p className="mt-4 text-sm leading-6 text-muted-foreground">

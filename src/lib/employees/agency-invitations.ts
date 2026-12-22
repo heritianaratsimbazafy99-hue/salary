@@ -4,12 +4,47 @@ import { z } from "zod";
 import { requireSupabaseServiceRoleKey } from "@/lib/env.server";
 import { publicEnv } from "@/lib/env.public";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { parseManagingEntity, type ManagingEntity } from "@/lib/brand/brand";
+import { buildAgencyInvitationEmail } from "@/lib/notifications/resend";
 import { sendHrNotificationEmail } from "@/lib/notifications/resend-server";
 import type { AgencyScopedActor } from "@/lib/admin/auth";
 
 export const AgencyInvitationSchema = z.object({ employeeIds: z.array(z.uuid()).min(1).max(500), idempotencyKey: z.uuid() }).strict();
 export function agencyInvitationToken(jobId: string) {
   return createHmac("sha256", requireSupabaseServiceRoleKey()).update(`agency-invitation/v1/${jobId}`).digest("base64url");
+}
+/**
+ * Entity that runs each job's agency, resolved once per run (three bounded
+ * reads, whatever the number of jobs). Cosmetic and best effort: a job without
+ * an answer is sent under the group brand.
+ *
+ * The rendering is part of the payload the provider key `agency-invitation/<job>`
+ * is bound to: a retry rendered differently (first attempt before the branded
+ * layout shipped, or agency reassigned in between) is refused by the provider
+ * and leaves the job FAILED. It is never delivered twice.
+ */
+async function loadJobEntities(admin: ReturnType<typeof createAdminClient>, jobIds: string[]) {
+  const entities = new Map<string, ManagingEntity>();
+  if (!jobIds.length) return entities;
+  try {
+    const { data: jobs, error: jobsError } = await admin.from("agency_invitation_jobs").select("id,employee_id").in("id", jobIds);
+    if (jobsError || !jobs?.length) return entities;
+    const { data: employees, error: employeesError } = await admin.from("employees").select("id,agency_id")
+      .in("id", [...new Set(jobs.map((job) => job.employee_id as string))]);
+    if (employeesError || !employees?.length) return entities;
+    const { data: agencies, error: agenciesError } = await admin.from("agencies").select("id,managing_entity")
+      .in("id", [...new Set(employees.map((employee) => employee.agency_id as string))]);
+    if (agenciesError || !agencies?.length) return entities;
+    const entityByAgency = new Map(agencies.map((agency) => [agency.id as string, parseManagingEntity(agency.managing_entity)]));
+    const agencyByEmployee = new Map(employees.map((employee) => [employee.id as string, employee.agency_id as string]));
+    for (const job of jobs) {
+      const entity = entityByAgency.get(agencyByEmployee.get(job.employee_id as string) ?? "");
+      if (entity) entities.set(job.id as string, entity);
+    }
+  } catch {
+    // Group brand for every job of this run.
+  }
+  return entities;
 }
 export async function processAgencyInvitationJobs(jobIds?: string[]) {
   const admin = createAdminClient();
@@ -26,6 +61,7 @@ export async function processAgencyInvitationJobs(jobIds?: string[]) {
   const result = { sent: 0, failed: 0, skipped: 0, pending: 0 };
   const started = Date.now();
   let processed = 0;
+  const entities = await loadJobEntities(admin, ids.slice(0, 20));
   for (const id of ids.slice(0, 20)) {
     if (Date.now() - started > 240_000) break;
     processed++;
@@ -35,10 +71,12 @@ export async function processAgencyInvitationJobs(jobIds?: string[]) {
       if (error?.code === "42501") await admin.from("agency_invitation_jobs").update({ status: "SKIPPED", lease_until: null }).eq("id", id).in("status", ["PENDING", "FAILED", "SENDING"]);
       result.skipped++; continue;
     }
-    const url = new URL("/auth/invitation", publicEnv.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000");
-    url.searchParams.set("token", token);
+    const entity = entities.get(id) ?? null;
     try {
-      const response = await sendHrNotificationEmail({ to: data.email, subject: "Bienvenue dans votre espace salarié MadajobPay", html: `<p>Votre espace salarié MadajobPay est prêt à être activé.</p><p><a href="${url.toString().replaceAll("&", "&amp;").replaceAll('"', "&quot;")}">Activer mon espace salarié</a></p><p>Ce lien personnel expire après 14 jours. Un email de vérification vous sera demandé. Vos fiches apparaîtront après leur publication.</p>`, idempotencyKey: `agency-invitation/${id}` });
+      const response = await sendHrNotificationEmail({
+        to: data.email, entity, idempotencyKey: `agency-invitation/${id}`,
+        ...buildAgencyInvitationEmail({ appUrl: publicEnv.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000", invitationToken: token, entity }),
+      });
       if (!response.data?.id || response.error) throw new Error("Email non confirmé.");
       const { error: saveError } = await admin.from("agency_invitation_jobs").update({ status: "SENT", provider_message_id: response.data.id, lease_until: null }).eq("id", id).eq("status", "SENDING");
       if (saveError) throw new Error("Résultat non enregistré.");

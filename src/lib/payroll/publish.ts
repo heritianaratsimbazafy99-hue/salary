@@ -7,6 +7,8 @@ import {
   ensureEmployeeAuthProfile,
   type ProvisionedEmployeeAuthProfile,
 } from "@/lib/employees/linking";
+import type { ManagingEntity } from "@/lib/brand/brand";
+import { loadAgencyManagingEntity } from "@/lib/notifications/resend";
 import { EMAIL_DELIVERY_UNCONFIRMED, sendPayslipPublishedEmail, sendPayslipPublishedEmails, type EmailDeliveryResult } from "@/lib/notifications/resend-server";
 
 type PayrollEmailRecipient = Pick<ProvisionedEmployeeAuthProfile, "email" | "fullName" | "invitationToken" | "invitationId" | "invitationRollback"> & {
@@ -124,6 +126,11 @@ export const PENDING_NOTIFICATION_RETRY_DELAY_MS = 15 * 60 * 1000;
  * failure gets a new key per failure timestamp, so a provider that remembered the
  * rejected request cannot block the next manual retry, while two concurrent
  * retries of the same failure still share one key.
+ *
+ * The key never depends on how the message is rendered (brand, wording, sender
+ * name). If a key the provider already holds is replayed with another rendering,
+ * the provider refuses it and the send is journaled as unconfirmed: a rendering
+ * change can therefore not resend a notification the provider already accepted.
  */
 export function payslipNotificationIdempotencyKey(notificationId: string, failedAt?: string | null) {
   const failedAtMs = failedAt ? Date.parse(failedAt) : Number.NaN;
@@ -241,6 +248,8 @@ export async function publishPayrollImport(input: {
       });
       await sendPayslipPublishedNotifications({
         agencyId: result.agencyId,
+        // One lookup per publication: every recipient belongs to this agency.
+        entity: await loadAgencyManagingEntity(writeSupabase, result.agencyId),
         importId: input.importId,
         outcome,
         periodStart: result.periodStart,
@@ -390,6 +399,8 @@ async function loadPendingEmailChanges(supabase: SupabaseReadClient, employeeUui
 
 async function sendPayslipPublishedNotifications(input: {
   agencyId: string;
+  /** Entity that runs the agency: names the issuer and brands the message. */
+  entity: ManagingEntity | null;
   importId: string;
   outcome: DeliveryOutcome;
   periodStart: string;
@@ -459,6 +470,7 @@ async function sendPayslipPublishedNotifications(input: {
     ...(employee.invitationToken ? { invitationToken: employee.invitationToken } : {}),
     ...(employee.invitationToken && employee.hasEarlierPayslips !== undefined ? { hasEarlierPayslips: employee.hasEarlierPayslips } : {}),
     periodStart: input.periodStart,
+    ...(input.entity ? { entity: input.entity } : {}),
     to: notification.recipientEmail,
     idempotencyKey: payslipNotificationIdempotencyKey(notification.id),
   }));

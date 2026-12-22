@@ -22,7 +22,7 @@ export async function readActivationEmail(request: APIRequestContext, recipient:
   await expect.poll(async () => {
     const response = await request.get(`http://127.0.0.1:55428/messages?to=${encodeURIComponent(recipient)}`);
     const messages = await response.json() as Array<{ html: string; subject: string }>;
-    const message = messages.find((candidate) => candidate.subject === "Confirmez votre accès à MadajobPay");
+    const message = messages.find((candidate) => candidate.subject === "Confirmez votre accès à TrioPay");
     link = message && extractLinks(message.html).find((candidate) => new URL(candidate).pathname === "/auth/callback");
     return Boolean(link);
   }, { message: "Activation must deliver the email proving mailbox ownership", timeout: 15_000 }).toBe(true);

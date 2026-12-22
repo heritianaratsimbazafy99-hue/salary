@@ -1,11 +1,15 @@
 import ExcelJS from "exceljs";
 
+import { PRODUCT_NAME } from "../brand/brand";
 import { PAYROLL_REQUIRED_COLUMNS, PAYROLL_OPTIONAL_COLUMNS } from "./schema";
+
+/** ASCII slug of the product name, safe in a Content-Disposition header. */
+export const PAYROLL_TEMPLATE_FILENAME = `modele-paie-${PRODUCT_NAME.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.xlsx`;
 
 /** Blank workbook: downloading a template must never create fictitious recipients. */
 export async function buildPayrollTemplate(): Promise<ArrayBuffer> {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "MadajobPay";
+  workbook.creator = PRODUCT_NAME;
   const sheet = workbook.addWorksheet("payroll", { views: [{ state: "frozen", ySplit: 1 }] });
   const columns = [...PAYROLL_REQUIRED_COLUMNS, ...PAYROLL_OPTIONAL_COLUMNS];
   sheet.addRow(columns);

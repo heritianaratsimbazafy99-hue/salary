@@ -3,9 +3,11 @@ import "server-only";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 import { requireSupabaseServiceRoleKey } from "@/lib/env.server";
+import { loadAgencyManagingEntity } from "@/lib/notifications/resend";
 import { sendEmployeeActivationEmail } from "@/lib/notifications/resend-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+// Kept under the former product name: activations already in progress hold this cookie.
 export const INVITATION_CONTEXT_COOKIE = "madajobpay-invitation";
 export const INVITATION_CONTEXT_MAX_AGE = 15 * 60;
 
@@ -54,13 +56,13 @@ async function findInvitation(token: string, admin: AdminClient) {
 
   const { data, error } = await admin
     .from("employee_invitations")
-    .select("email,status,expires_at")
+    .select("email,status,expires_at,agency_id")
     .eq("token_hash", hashInvitationToken(token))
     .maybeSingle();
 
   if (error) throw new Error("Invitation lookup failed");
   if (!data || typeof data.email !== "string" || typeof data.expires_at !== "string") return null;
-  return data as { email: string; status: string; expires_at: string };
+  return data as { email: string; status: string; expires_at: string; agency_id?: unknown };
 }
 
 function availability(invitation: Awaited<ReturnType<typeof findInvitation>>): InvitationAvailability {
@@ -104,7 +106,9 @@ export async function requestEmployeeActivation(
   const confirmationUrl = new URL("/auth/callback", input.appUrl);
   confirmationUrl.searchParams.set("token_hash", authToken);
   const context = createInvitationContext(input.token, authToken);
-  await sendEmployeeActivationEmail({ to: email, confirmationUrl: confirmationUrl.toString() });
+  // The invitation belongs to one agency: brand the proof email like the invitation.
+  const entity = await loadAgencyManagingEntity(admin, invitation.agency_id);
+  await sendEmployeeActivationEmail({ to: email, confirmationUrl: confirmationUrl.toString(), ...(entity ? { entity } : {}) });
   return { status: "sent", context };
 }
 

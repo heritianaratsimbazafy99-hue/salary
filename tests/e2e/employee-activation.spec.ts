@@ -73,7 +73,7 @@ test("new employee activates from delivered invitation, reads payslip and signs 
     await page.context().clearCookies();
     await page.goto(invitationLink);
     await expect(page.getByLabel("Email professionnel")).toBeVisible();
-    await expect(page).toHaveTitle(/MadajobPay/);
+    await expect(page).toHaveTitle(/TrioPay/);
     await page.screenshot({ path: `/tmp/madajobpay-invitation-${testInfo.project.name}.png`, fullPage: true, animations: "disabled" });
 
     // Owning the invitation URL alone must not allow a different address to activate it.

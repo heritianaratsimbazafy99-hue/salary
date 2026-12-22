@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const employeePayslipsMocks = vi.hoisted(() => ({
@@ -18,6 +18,8 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 const PROFILE_ID = "00000000-0000-0000-0000-000000000101";
+const HUAWEI_AGENCY_ID = "00000000-0000-0000-0000-00000000a001";
+const AIRTEL_AGENCY_ID = "00000000-0000-0000-0000-00000000a002";
 
 describe("EmployeePayslipsPage", () => {
   beforeEach(() => {
@@ -148,11 +150,88 @@ describe("EmployeePayslipsPage", () => {
     expect(screen.getByRole("heading", { name: "Accès refusé" })).toBeTruthy();
     expect(screen.queryByText("Foreign allowance")).toBeNull();
   });
+
+  it("brands the payslip with the entity that runs its agency", async () => {
+    const client = createEmployeePayslipClient({
+      claimsSub: "auth-id",
+      profile: { id: PROFILE_ID, role: "employee" },
+      payslipRows: [publishedRow("airtel-june", "2026-06-01", "June allowance", AIRTEL_AGENCY_ID)],
+      brandRows: [{ agency_id: AIRTEL_AGENCY_ID, managing_entity: "smilebox" }],
+    });
+    employeePayslipsMocks.createClient.mockResolvedValue(client);
+    const { default: Page } = await import("@/app/employee/payslips/page");
+    render(await Page({}));
+
+    expect(client.rpc).toHaveBeenCalledWith("current_brand_entities");
+    expect(client.payslipsQuery.select.mock.calls[0][0]).toContain("agency_id");
+    const document = screen.getByRole("article", { name: /Fiche de paie/ });
+    expect(document.getAttribute("data-brand")).toBe("smilebox");
+    expect(document.querySelector("header")?.textContent).toContain("Fiche émise par Smilebox");
+    expect(within(document).getByText("Groupe TRIO")).toBeTruthy();
+    // The internal-document disclaimer stays whatever the issuer.
+    expect(within(document).getByText(/Fiche interne/)).toBeTruthy();
+    // A single issuer: the history rows inherit the space's theme.
+    expect(screen.queryByText(/Émise par/)).toBeNull();
+  });
+
+  it("keeps each payslip's own issuer when its agencies are run by different entities", async () => {
+    employeePayslipsMocks.createClient.mockResolvedValue(createEmployeePayslipClient({
+      claimsSub: "auth-id",
+      profile: { id: PROFILE_ID, role: "employee" },
+      payslipRows: [
+        publishedRow("huawei-june", "2026-06-01", "June allowance", HUAWEI_AGENCY_ID),
+        publishedRow("airtel-may", "2026-05-01", "May allowance", AIRTEL_AGENCY_ID),
+      ],
+      brandRows: [
+        { agency_id: HUAWEI_AGENCY_ID, managing_entity: "madajob" },
+        { agency_id: AIRTEL_AGENCY_ID, managing_entity: "smilebox" },
+      ],
+    }));
+    const { default: Page } = await import("@/app/employee/payslips/page");
+
+    const latest = render(await Page({}));
+    const madajobDocument = screen.getByRole("article", { name: /Fiche de paie/ });
+    expect(madajobDocument.getAttribute("data-brand")).toBe("madajob");
+    expect(madajobDocument.querySelector("header")?.textContent).toContain("Fiche émise par Madajob");
+
+    const juneRow = screen.getByRole("link", { name: /1 juin → 28 juin 2026/ });
+    const mayRow = screen.getByRole("link", { name: /1 mai → 28 mai 2026/ });
+    expect(juneRow.textContent).toContain("Émise par Madajob");
+    expect(juneRow.closest("li")?.getAttribute("data-brand")).toBe("madajob");
+    expect(mayRow.textContent).toContain("Émise par Smilebox");
+    expect(mayRow.closest("li")?.getAttribute("data-brand")).toBe("smilebox");
+    latest.unmount();
+
+    render(await Page({ searchParams: Promise.resolve({ payslip: "airtel-may" }) }));
+    const smileboxDocument = screen.getByRole("article", { name: /Fiche de paie/ });
+    expect(smileboxDocument.getAttribute("data-brand")).toBe("smilebox");
+    expect(smileboxDocument.querySelector("header")?.textContent).toContain("Fiche émise par Smilebox");
+  });
+
+  it.each([
+    ["the brand lookup errors", { brandError: { message: "permission denied" } }],
+    ["the brand lookup throws", { brandThrows: true }],
+    ["the agency has no attribution", { brandRows: [] }],
+  ])("still shows the payslip under the group brand when %s", async (_case, brand) => {
+    employeePayslipsMocks.createClient.mockResolvedValue(createEmployeePayslipClient({
+      claimsSub: "auth-id",
+      profile: { id: PROFILE_ID, role: "employee" },
+      payslipRows: [publishedRow("huawei-june", "2026-06-01", "June allowance", HUAWEI_AGENCY_ID)],
+      ...brand,
+    }));
+    const { default: Page } = await import("@/app/employee/payslips/page");
+    render(await Page({}));
+
+    const document = screen.getByRole("article", { name: /Fiche de paie/ });
+    expect(document.getAttribute("data-brand")).toBe("trio");
+    expect(document.querySelector("header")?.textContent).toContain("Fiche émise par le Groupe TRIO");
+    expect(screen.getByText("June allowance")).toBeTruthy();
+  });
 });
 
-function publishedRow(id: string, start: string, label: string) {
+function publishedRow(id: string, start: string, label: string, agencyId = HUAWEI_AGENCY_ID) {
   return {
-    id, period_start: start, period_end: start.replace("-01", "-28"), published_at: `${start}T08:00:00Z`,
+    id, agency_id: agencyId, period_start: start, period_end: start.replace("-01", "-28"), published_at: `${start}T08:00:00Z`,
     employee: { full_name: "Rina Salary", profile_id: PROFILE_ID },
     current_version: {
       id: `${id}-current`,
@@ -166,6 +245,10 @@ function createEmployeePayslipClient(input: {
   claimsSub: string | null;
   payslipRows: unknown[];
   profile: { id: string; role: string } | null;
+  /** Rows returned by `current_brand_entities()`; none by default. */
+  brandRows?: Array<{ agency_id: string; managing_entity: string }>;
+  brandError?: { message: string };
+  brandThrows?: boolean;
 }) {
   const profileQuery = {
     eq: vi.fn(() => profileQuery),
@@ -197,5 +280,12 @@ function createEmployeePayslipClient(input: {
     }),
     payslipsQuery,
     profileQuery,
+    rpc: vi.fn(async (fn: string) => {
+      void fn;
+      if (input.brandThrows) throw new Error("network down");
+      return input.brandError
+        ? { data: null, error: input.brandError }
+        : { data: input.brandRows ?? [], error: null };
+    }),
   };
 }

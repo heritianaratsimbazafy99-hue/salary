@@ -4,6 +4,7 @@ import { isAppRole } from "@/lib/admin/permissions";
 import { recordAuditEvent } from "@/lib/audit/server";
 import { apiError } from "@/lib/errors";
 import {
+  EXPORT_TYPES,
   buildImportReportCsv,
   buildPublishedPayslipsCsv,
   canCreateExport,
@@ -12,7 +13,15 @@ import {
   type PublishedPayslipExportRow,
 } from "@/lib/payroll/export";
 import { z } from "zod";
-import { buildExportWorkbook } from "@/lib/exports/workbook";
+import { buildExportWorkbook, buildTableWorkbook } from "@/lib/exports/workbook";
+import {
+  TRACKING_FILTERS,
+  TrackingForbiddenError,
+  buildTrackingCsv,
+  filterTrackingRows,
+  loadPublicationTracking,
+  trackingExportTable,
+} from "@/lib/payroll/publication-tracking";
 import { PdfExportError, renderPayslipsPdf } from "@/lib/payslips/pdf";
 import { loadPublishedDocuments } from "@/lib/exports/documents";
 import type { AppRole } from "@/lib/roles";
@@ -26,18 +35,20 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 });
 const inputSchema = z.object({
-  exportType: z.enum(["IMPORT_REPORT", "PUBLISHED_PAYSLIPS"]),
+  exportType: z.enum(EXPORT_TYPES),
   format: z.enum(["csv", "xlsx", "pdf"]).default("csv"),
   agencyId: z.string().trim().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i).optional(),
   importId: z.string().trim().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i).optional(),
   periodStart: date.optional(),
   periodEnd: date.optional(),
+  trackingFilter: z.enum(TRACKING_FILTERS).optional(),
 }).refine((value) => !value.periodStart || !value.periodEnd || value.periodStart <= value.periodEnd)
-  .refine((value) => !value.importId || value.exportType === "IMPORT_REPORT")
+  .refine((value) => !value.importId || value.exportType !== "PUBLISHED_PAYSLIPS")
+  .refine((value) => !value.trackingFilter || value.exportType === "PUBLICATION_TRACKING")
   .refine((value) => value.format !== "pdf" || value.exportType === "PUBLISHED_PAYSLIPS");
 type ExportInput = z.infer<typeof inputSchema>;
 function isExportType(value: unknown): value is ExportType {
-  return value === "IMPORT_REPORT" || value === "PUBLISHED_PAYSLIPS";
+  return (EXPORT_TYPES as readonly unknown[]).includes(value);
 }
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
@@ -118,6 +129,10 @@ export async function POST(request: NextRequest) {
   ) {
     return NextResponse.json(apiError("FORBIDDEN", "Accès refusé : vous ne pouvez pas exporter ces données."), { status: 403 });
   }
+  // An agency manager follows one publication at a time, never a whole period.
+  if (exportType === "PUBLICATION_TRACKING" && actor.role === "agency_manager" && !input.importId) {
+    return NextResponse.json(apiError("VALIDATION_ERROR", "Choisissez l’import publié à exporter."), { status: 422 });
+  }
 
   let exportJob;
   let content: string | Uint8Array;
@@ -148,6 +163,7 @@ export async function POST(request: NextRequest) {
         format,
         rowCount,
         importId: input.importId,
+        trackingFilter: input.trackingFilter,
         periodStart: input.periodStart,
         periodEnd: input.periodEnd,
       },
@@ -155,6 +171,9 @@ export async function POST(request: NextRequest) {
       resourceType: "export_job",
     });
   } catch (error) {
+    if (error instanceof TrackingForbiddenError) {
+      return NextResponse.json(apiError("FORBIDDEN", "Accès refusé : vous ne pouvez pas exporter ces données."), { status: 403 });
+    }
     if (error instanceof PdfExportError || (error instanceof Error && error.message.startsWith("EXPORT_LIMIT"))) {
       return NextResponse.json(apiError("VALIDATION_ERROR", error instanceof PdfExportError ? error.message : "Export limité à 5 000 lignes. Réduisez la période ou sélectionnez une agence."), { status: 422 });
     }
@@ -224,6 +243,14 @@ async function buildExportContent(supabase: SupabaseServerClient, input: ExportI
   if (input.format === "pdf") {
     const documents = await loadPublishedDocuments(supabase, input);
     return { content: await renderPayslipsPdf(documents), rowCount: documents.length };
+  }
+  if (input.exportType === "PUBLICATION_TRACKING") {
+    const { rows: allRows, truncated } = await loadPublicationTracking(supabase, input);
+    if (truncated) throw new Error("EXPORT_LIMIT");
+    const rows = filterTrackingRows(allRows, input.trackingFilter ?? "all");
+    if (input.format === "csv") return { content: `\uFEFF${buildTrackingCsv(rows)}`, rowCount: rows.length };
+    const table = trackingExportTable(rows);
+    return { content: await buildTableWorkbook("Suivi des fiches", table.headers, table.rows), rowCount: rows.length };
   }
   if (input.exportType === "IMPORT_REPORT") {
     const rows = await loadImportReportRows(supabase, input);
@@ -325,6 +352,7 @@ async function loadPublishedPayslipRows(
 
 function exportFilename(exportType: ExportType, format: string) {
   const suffix = new Date().toISOString().slice(0, 10);
+  if (exportType === "PUBLICATION_TRACKING") return `suivi-fiches-${suffix}.${format}`;
   return `${exportType.toLowerCase()}-${suffix}.${format}`;
 }
 

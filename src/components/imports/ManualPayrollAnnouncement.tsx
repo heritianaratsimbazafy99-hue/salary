@@ -1,16 +1,19 @@
 "use client";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { ENTITY_BRANDS, PRODUCT_NAME, type ManagingEntity } from "@/lib/brand/brand";
 
-export function buildManualPayrollAnnouncement(origin: string) {
+/** Text the manager copies to their own channel; names the issuing entity when known. */
+export function buildManualPayrollAnnouncement(origin: string, entity?: ManagingEntity | null) {
   const loginUrl = new URL("/auth/login", origin).toString();
-  return `Les nouvelles fiches sont disponibles dans votre espace MadajobPay : ${loginUrl}. Connectez-vous avec votre accès personnel.`;
+  const issuedBy = entity ? ` émises par ${ENTITY_BRANDS[entity].name}` : "";
+  return `Les nouvelles fiches${issuedBy} sont disponibles dans votre espace ${PRODUCT_NAME} : ${loginUrl}. Connectez-vous avec votre accès personnel.`;
 }
 
-export function ManualPayrollAnnouncement() {
+export function ManualPayrollAnnouncement({ entity }: { entity?: ManagingEntity | null } = {}) {
   const [status, setStatus] = useState("");
   async function copy() {
-    try { await navigator.clipboard.writeText(buildManualPayrollAnnouncement(window.location.origin)); setStatus("Annonce copiée. Vous pouvez la transmettre par votre canal habituel."); }
+    try { await navigator.clipboard.writeText(buildManualPayrollAnnouncement(window.location.origin, entity)); setStatus("Annonce copiée. Vous pouvez la transmettre par votre canal habituel."); }
     catch { setStatus("Copie indisponible. Sélectionnez le texte ci-dessous pour le copier."); }
   }
   return <section className="grid gap-3 rounded-2xl border border-border p-4" aria-label="Annonce manuelle">
@@ -18,6 +21,6 @@ export function ManualPayrollAnnouncement() {
     <p className="text-sm text-muted-foreground">Aucun message automatique pour le circuit manuel. La copie ne constitue pas un envoi ni une confirmation de réception.</p>
     <Button type="button" variant="secondary" onClick={copy}>Copier l’annonce</Button>
     {status ? <p role="status" className="text-sm">{status}</p> : null}
-    {status.startsWith("Copie indisponible") ? <p className="select-all text-sm">{buildManualPayrollAnnouncement(window.location.origin)}</p> : null}
+    {status.startsWith("Copie indisponible") ? <p className="select-all text-sm">{buildManualPayrollAnnouncement(window.location.origin, entity)}</p> : null}
   </section>;
 }

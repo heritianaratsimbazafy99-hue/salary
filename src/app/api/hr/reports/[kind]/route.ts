@@ -3,7 +3,7 @@ import { getCurrentActor } from "@/lib/admin/auth";
 import { FORBIDDEN_ERROR_MESSAGE } from "@/lib/admin/permissions";
 import { recordAuditEvent } from "@/lib/audit/server";
 import { apiError } from "@/lib/errors";
-import { HR_REPORT_KINDS, buildReportCsv, type HrReportKind } from "@/lib/hr/reporting";
+import { HR_REPORT_KINDS, HrReportLimitError, buildReportCsv, type HrReportKind } from "@/lib/hr/reporting";
 import { hrNoStoreHeaders, hrRouteError } from "@/lib/hr/route-errors";
 
 export const runtime = "nodejs";
@@ -47,6 +47,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       },
     });
   } catch (error) {
+    if (error instanceof HrReportLimitError) {
+      return NextResponse.json(apiError("VALIDATION_ERROR", error.message), { status: 422, headers: hrNoStoreHeaders });
+    }
     return hrRouteError(error);
   }
 }

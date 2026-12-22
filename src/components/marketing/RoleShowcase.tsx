@@ -159,7 +159,7 @@ export function RoleShowcase() {
               <span className="size-2.5 rounded-full bg-warning/60" />
               <span className="size-2.5 rounded-full bg-success/60" />
               <span className="ml-3 rounded-md bg-muted px-2 py-0.5 text-[0.65rem] font-medium text-muted-foreground">
-                madajobpay · {role.label.toLowerCase()}
+                triopay · {role.label.toLowerCase()}
               </span>
             </div>
             <div className="p-5 sm:p-6">

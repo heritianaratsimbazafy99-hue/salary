@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { pathToFileURL } from "node:url";
 
+import { brandedSender } from "@/lib/notifications/resend";
+
 const { validateProductionEnv } = await import(
   pathToFileURL(`${process.cwd()}/scripts/verify-prod-env.mjs`).href
 );
@@ -19,7 +21,7 @@ const validEnv = {
   SENTRY_PROJECT: "salary",
   SUPABASE_SERVICE_ROLE_KEY: "placeholder-service-role",
   RESEND_API_KEY: validResendApiKey,
-  RESEND_FROM_EMAIL: "MadajobPay <no-reply@salary.example.com>",
+  RESEND_FROM_EMAIL: "TrioPay <no-reply@salary.example.com>",
 };
 
 describe("production environment validation", () => {
@@ -91,12 +93,31 @@ describe("production environment validation", () => {
     });
     const resendTestSender = validateProductionEnv({
       ...validEnv,
-      RESEND_FROM_EMAIL: "MadajobPay <onboarding@resend.dev>",
+      RESEND_FROM_EMAIL: "TrioPay <onboarding@resend.dev>",
     });
 
     expect(exampleSender.ok).toBe(false);
     expect(exampleSender.errors).toContain("RESEND_FROM_EMAIL must use a verified production sender, not example.com or onboarding@resend.dev.");
     expect(resendTestSender.ok).toBe(false);
     expect(resendTestSender.errors).toContain("RESEND_FROM_EMAIL must use a verified production sender, not example.com or onboarding@resend.dev.");
+  });
+
+  it.each([
+    "TrioPay <no-reply@send.salary-example.org>",
+    "MadajobPay <no-reply@send.salary-example.org>",
+    "no-reply@send.salary-example.org",
+  ])("keeps a valid sender valid once branded per entity: %s", (configured) => {
+    expect(validateProductionEnv({ ...validEnv, RESEND_FROM_EMAIL: configured }).ok).toBe(true);
+    for (const entity of ["madajob", "smilebox", null] as const) {
+      const derived = brandedSender(configured, entity);
+      expect(derived).toMatch(/ <no-reply@send\.salary-example\.org>$/);
+      expect(validateProductionEnv({ ...validEnv, RESEND_FROM_EMAIL: derived })).toEqual({ errors: [], ok: true });
+    }
+  });
+
+  it("never turns a rejected sender into an accepted one by branding it", () => {
+    for (const configured of ["Paie Interne <no-reply@example.com>", "TrioPay <onboarding@resend.dev>", "not-an-address"]) {
+      expect(validateProductionEnv({ ...validEnv, RESEND_FROM_EMAIL: brandedSender(configured, "smilebox") }).ok).toBe(false);
+    }
   });
 });

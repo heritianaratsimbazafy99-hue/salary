@@ -30,6 +30,7 @@ describe("GET /api/employee/payslips/export", () => {
         employeeName: "=HYPERLINK",
         grossAmount: 1200000,
         id: "payslip-001",
+        managingEntity: "madajob",
         netAmount: 1100000,
         payItems: [
           {
