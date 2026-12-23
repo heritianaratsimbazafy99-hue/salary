@@ -4,7 +4,7 @@ begin;
 set local timezone='UTC';
 do $$
 declare a uuid; actor uuid; hr uuid; hr_auth uuid:=gen_random_uuid(); mgr_auth uuid:=gen_random_uuid();
-  current_emp uuid; departed_emp uuid; i uuid; dup uuid; other uuid; fp text; rev integer; life integer; review jsonb; n integer;
+  current_emp uuid; departed_emp uuid; archived uuid; foreign_agency uuid; i uuid; dup uuid; other uuid; fp text; rev integer; life integer; review jsonb; n integer;
 begin
  insert into public.agencies(name,code) values('Departure publication','DPP-'||gen_random_uuid()) returning id into a;
  insert into auth.users(id,email,email_confirmed_at) values(mgr_auth,gen_random_uuid()||'@departure.test',now()),(hr_auth,gen_random_uuid()||'@departure.test',now());
@@ -16,6 +16,42 @@ begin
  select revision into rev from public.employees where id=departed_emp;
  select revision into life from public.employee_employment_lifecycle where employee_id=departed_emp;
  perform public.agency_depart_employee(actor,departed_emp,rev,life,'2026-10-19','Fin de contrat');
+
+ -- A payroll archive starts departed, never current, and belongs to the manager's agency.
+ insert into public.agencies(name,code) values('Other agency','DPP-'||gen_random_uuid()) returning id into foreign_agency;
+ if has_function_privilege('authenticated','public.agency_create_former_employee(uuid,uuid,text,text,date,text)','EXECUTE')
+    or has_function_privilege('anon','public.agency_create_former_employee(uuid,uuid,text,text,date,text)','EXECUTE')
+ then raise exception 'archive RPC exposed'; end if;
+ execute 'set local role service_role';
+ begin perform public.agency_create_former_employee(actor,foreign_agency,'OLD','Former',current_date,'OTHER');
+   raise exception 'foreign agency accepted'; exception when insufficient_privilege then null; end;
+ begin perform public.agency_create_former_employee(hr,a,'OLD','Former',current_date,'OTHER');
+   raise exception 'non manager accepted'; exception when insufficient_privilege then null; end;
+ begin perform public.agency_create_former_employee(actor,a,'  ','Former',current_date,'OTHER');
+   raise exception 'blank ID accepted'; exception when invalid_parameter_value then null; end;
+ begin perform public.agency_create_former_employee(actor,a,'OLD','Former',current_date+2,'OTHER');
+   raise exception 'future departure accepted'; exception when invalid_parameter_value then null; end;
+ begin perform public.agency_create_former_employee(actor,a,' dpp-001 ','Former',current_date,'OTHER');
+   raise exception 'replaced current employment'; exception when unique_violation then null; end;
+ archived:=public.agency_create_former_employee(actor,a,' old-001 ','Former',current_date,'CONTRACT_END');
+ select revision into rev from public.employees where id=archived;
+ select revision into life from public.employee_employment_lifecycle where employee_id=archived;
+ begin perform public.agency_request_employee_change(actor,archived,rev,life,'RETURN',current_date::text,'Test return');
+   raise exception 'archive return accepted'; exception when sqlstate 'PT409' then
+   if sqlerrm<>'archive_only' then raise; end if; end;
+ begin perform public.agency_request_employee_change(actor,archived,rev,life,'EMAIL','test@example.test','Test email');
+   raise exception 'archive email accepted'; exception when sqlstate 'PT409' then
+   if sqlerrm<>'archive_only' then raise; end if; end;
+ execute 'reset role';
+ if not exists (select 1 from public.employees e join public.employee_employment_lifecycle l on l.employee_id=e.id
+   where e.id=archived and e.agency_id=a and e.employee_id='OLD-001' and not e.is_active and e.profile_id is null
+   and e.email is null and e.requested_access_mode='NONE' and e.notification_mode='MANUAL'
+   and l.state='DEPARTED' and l.departed_on=current_date and l.departure_reason='CONTRACT_END')
+   or (select count(*) from public.employee_employment_episodes where employee_id=archived)<>1
+   or exists(select 1 from public.employee_employment_episodes where employee_id=archived and state<>'DEPARTED')
+ then raise exception 'archive lifecycle or access incorrect'; end if;
+ begin update public.employees set is_active=true where id=archived;
+   raise exception 'archive reactivated'; exception when check_violation then null; end;
 
  -- Email gate: departed without an activated account is never emailed.
  if not public.payroll_email_delivery_allowed(a,'dpp-current@example.test') then raise exception 'current employee email blocked'; end if;
@@ -43,6 +79,9 @@ begin
  perform set_config('request.jwt.claim.sub',hr_auth::text,true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',hr_auth,'role','authenticated')::text,true);
  execute 'set local role authenticated';
+ if exists(select 1 from public.hr_employee_directory(a) where employee_id=archived)
+    or not exists(select 1 from public.hr_employee_directory(a) where employee_id=current_emp)
+ then raise exception 'HR directory includes archive or hides current employee'; end if;
  select count(*) into n from public.hr_pending_departure_approvals() p where p.import_id=i and p.departed_count=1;
  if n<>1 then raise exception 'pending validation not listed for HR'; end if;
  perform set_config('request.jwt.claim.sub',mgr_auth::text,true);

@@ -18,7 +18,7 @@ export function ManualPayrollAnnouncement({ entity }: { entity?: ManagingEntity 
   }
   return <section className="grid gap-3 rounded-2xl border border-border p-4" aria-label="Annonce manuelle">
     <h3 className="font-semibold">Informer les salariés manuellement</h3>
-    <p className="text-sm text-muted-foreground">Aucun message automatique pour le circuit manuel. La copie ne constitue pas un envoi ni une confirmation de réception.</p>
+    <p className="text-sm text-muted-foreground">Réservez cette annonce aux salariés disposant d’un accès. Pour un ancien collaborateur sans compte, organisez la remise individuelle de sa fiche avec les RH. La copie ne déclenche aucun envoi.</p>
     <Button type="button" variant="secondary" onClick={copy}>Copier l’annonce</Button>
     {status ? <p role="status" className="text-sm">{status}</p> : null}
     {status.startsWith("Copie indisponible") ? <p className="select-all text-sm">{buildManualPayrollAnnouncement(window.location.origin, entity)}</p> : null}

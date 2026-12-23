@@ -64,6 +64,7 @@ type ImportRecord = {
 };
 
 type ImportErrorRecord = {
+  error_code?: unknown;
   field_name?: unknown;
   message?: unknown;
   row_number?: unknown;
@@ -93,6 +94,7 @@ type ImportDetail = {
 };
 
 type ImportReportError = {
+  errorCode?: string;
   fieldName: string;
   message: string;
   rowNumber: number;
@@ -359,7 +361,7 @@ async function loadPayrollImportErrors(
     };
   };
   const { data, error } = await query
-    .select("row_number,field_name,message")
+    .select("row_number,field_name,error_code,message")
     .eq("import_id", importId)
     .order("row_number", { ascending: true });
 
@@ -379,6 +381,7 @@ async function loadPayrollImportErrors(
     return [
       {
         fieldName: row.field_name,
+        errorCode: typeof row.error_code === "string" ? row.error_code : undefined,
         message: row.message,
         rowNumber: row.row_number,
       },

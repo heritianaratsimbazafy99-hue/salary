@@ -4,6 +4,14 @@ Cette extension gère l’effectif et les fiches internes issues d’une paie d�
 
 État de livraison : implémentation locale vérifiée. Les résultats détaillés et les limites sont consignés dans le [compte rendu de vérification](../verification/2026-10-23-agency-employees-implementation.md). La présence des migrations dans le dépôt ne prouve pas leur application en production. Aucun déploiement, invitation réelle ou migration distante n’a été effectué.
 
+## Régularisation pour un ancien collaborateur sans dossier
+
+Après application de la migration `20261223061000_agency_former_employee.sql`, le responsable peut créer un dossier directement dans les archives de son agence. Vérifier d’abord les salariés actuels et les départs. Le formulaire exige le matricule d’origine, le nom complet, la date et le motif de départ. Un matricule déjà attribué bloque la création et préserve le dossier existant.
+
+Le dossier commence par un seul épisode `DEPARTED`. Il reste hors de l’effectif courant et des dossiers RH à compléter. Il ne possède ni compte ni adresse email (`NONE`, `MANUAL`). Aucun retour ni changement d’email n’est proposé pour ce dossier de paie. Les départs ordinaires conservent leurs règles d’accès.
+
+Après réimport, les RH vérifient le départ et les montants avant la publication par le responsable. La remise de la fiche se fait individuellement avec les RH. Voir le [cas Huawei](native-payroll-formats.md#huawei--13ᵉ-mois-après-un-stage).
+
 ## Présence, dossier RH et accès
 
 Trois informations restent distinctes :

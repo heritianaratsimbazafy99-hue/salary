@@ -187,7 +187,7 @@ export function PayrollImportUploadForm({ agencyId }: { agencyId: string }) {
 
       <div className="grid gap-2 text-xs leading-5 text-muted-foreground">
         <p>
-          Si l’email est absent, il est repris du dossier salarié de votre agence grâce au matricule.
+          Le matricule permet de retrouver le dossier de votre agence et son email éventuel.
           Pour une nouvelle embauche, créez le dossier RH ou ajoutez une colonne « email » au fichier.
         </p>
         <details className="rounded-xl border border-border px-3">
@@ -199,6 +199,11 @@ export function PayrollImportUploadForm({ agencyId }: { agencyId: string }) {
               <strong>Huawei · Passage de stagiaire à salarié.</strong> Gardez l’ancien ID et ajoutez la colonne « Matricule actuel »
               pour indiquer le matricule du dossier actif. Si la personne figure sur deux lignes, faites valider une ligne
               unique incluant le prorata du 13ᵉ mois avant de réimporter.
+            </p>
+            <p>
+              <strong>Régularisation après départ.</strong> Vérifiez le dossier dans « Archives — départs ».
+              Pour un ancien collaborateur sans accès, utilisez son nom et son matricule d’origine.
+              Laissez les colonnes « Matricule actuel » et « email » vides. La publication nécessite une validation RH.
             </p>
           </div>
         </details>

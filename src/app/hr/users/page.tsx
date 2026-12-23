@@ -100,13 +100,15 @@ export default async function UsersPage({ searchParams }: { searchParams?: Promi
         <p className="text-sm font-medium text-muted-foreground">{result.count} salarié(s) — page {page}</p>
         <ul className="stagger grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
           {result.employees.map((employee) => <li key={employee.id}><article className={`flex h-full flex-wrap items-center justify-between gap-4 rounded-2xl border p-4 transition hover:shadow-[var(--shadow-sm)] ${employee.is_active ? "border-border bg-surface" : "border-dashed border-border bg-muted/40"}`}>
-            <div className="flex min-w-0 max-w-full flex-1 items-center gap-3 [overflow-wrap:anywhere]"><Avatar name={employee.full_name} /><div className="min-w-0"><h3 className="font-semibold">{employee.full_name}</h3><p className="text-sm text-muted-foreground">{employee.employee_id} · {employee.email ?? "Sans email"}</p><p className="mt-1 flex flex-wrap items-center gap-2 text-sm"><span className="inline-flex items-center gap-1 text-muted-foreground"><Building2 className="size-3.5" aria-hidden="true" />{agencyName(employee.agency_id)}</span><span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${employee.is_active ? "bg-success/12 text-success" : "bg-muted text-muted-foreground"}`}>{employee.is_active ? "Accès actif" : "Accès désactivé"}</span></p></div></div>
-            <AdminForm action={changeEmployeeAccess} label={`Accès de ${employee.full_name}`} className="grid gap-2">
+            <div className="flex min-w-0 max-w-full flex-1 items-center gap-3 [overflow-wrap:anywhere]"><Avatar name={employee.full_name} /><div className="min-w-0"><h3 className="font-semibold">{employee.full_name}</h3><p className="text-sm text-muted-foreground">{employee.employee_id} · {employee.email ?? "Sans email"}</p><p className="mt-1 flex flex-wrap items-center gap-2 text-sm"><span className="inline-flex items-center gap-1 text-muted-foreground"><Building2 className="size-3.5" aria-hidden="true" />{agencyName(employee.agency_id)}</span><span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${employee.is_active ? "bg-success/12 text-success" : "bg-muted text-muted-foreground"}`}>{employee.requested_access_mode === "NONE" ? "Sans accès" : employee.is_active ? "Accès actif" : "Accès désactivé"}</span></p></div></div>
+            {employee.requested_access_mode === "NONE" ? (
+              <p className="text-sm font-medium text-muted-foreground">Hors effectif · Dossier de paie sans accès</p>
+            ) : <AdminForm action={changeEmployeeAccess} label={`Accès de ${employee.full_name}`} className="grid gap-2">
               <input type="hidden" name="id" value={employee.id} /><input type="hidden" name="isActive" value={String(!employee.is_active)} />
               {employee.is_active
                 ? <ConfirmSubmitButton confirmLabel="Confirmer la désactivation" message={<>Désactiver l’accès de <strong>{employee.full_name}</strong> à {agencyName(employee.agency_id)} ? Ses fiches de l’agence deviennent inaccessibles immédiatement, même dans une session ouverte.</>}>Désactiver l’accès</ConfirmSubmitButton>
                 : <Button type="submit" variant="secondary">Réactiver l’accès</Button>}
-            </AdminForm>
+            </AdminForm>}
           </article></li>)}
         </ul>
         {!result.employees.length ? <EmptyState icon={Search} headingLevel={3} title="Aucun salarié correspondant." description="Modifiez le nom recherché ou l'agence sélectionnée." /> : null}

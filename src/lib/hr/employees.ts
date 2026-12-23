@@ -94,7 +94,8 @@ export async function firstAgencyWithEmployees(agencyIds: string[]): Promise<str
   if (!ids.length) return null;
   const client = await createClient();
   const counts = await Promise.all(ids.map(async (id) => {
-    const { count, error } = await client.from("employees").select("id", { count: "exact", head: true }).eq("agency_id", id);
+    const { count, error } = await client.from("employees").select("id", { count: "exact", head: true })
+      .neq("requested_access_mode", "NONE").eq("agency_id", id);
     return error ? 0 : count ?? 0;
   }));
   return ids[counts.findIndex((count) => count > 0)] ?? null;
@@ -106,7 +107,7 @@ export async function countIncompleteFiles(agencyId: string): Promise<number> {
   if (!uuid.safeParse(agencyId).success) return 0;
   const client = await createClient();
   const { count, error } = await client.from("employees").select("id,employee_hr_records!left(employee_id)", { count: "exact", head: true })
-    .eq("agency_id", agencyId).is("employee_hr_records", null);
+    .eq("agency_id", agencyId).neq("requested_access_mode", "NONE").is("employee_hr_records", null);
   if (error) throw new Error("Impossible de compter les dossiers à compléter.");
   return count ?? 0;
 }

@@ -99,6 +99,31 @@ async function runImport(format: NativeFormat, employees: Row[], rows?: Row[], i
   return { summary, tables };
 }
 
+describe("Huawei payroll after departure", () => {
+  const archive = employee({
+    full_name: "Synthetic Employee", email: null, is_active: false, requested_access_mode: "NONE",
+    notification_mode: "MANUAL", employee_employment_lifecycle: { state: "DEPARTED" },
+  });
+
+  it("keeps the archived ID and no address for a validated regularization", async () => {
+    const { summary, tables } = await runImport("huawei", [archive], [{ "HRMS OFFICAL NAME": "SYNTHETIC  Employee" }]);
+    expect(summary).toMatchObject({ status: "READY_FOR_PREVIEW", validRowCount: 1, unknownEmployeeCount: 0 });
+    expect(tables.payroll_import_rows[0]).toMatchObject({ employee_id: "TEST-001", employee_email: null });
+  });
+
+  it.each([
+    ["a different name", {}, { "HRMS OFFICAL NAME": "Different Person" }],
+    ["an email", {}, { email: "someone@example.test" }],
+    ["a missing departure", { employee_employment_lifecycle: null }, {}],
+    ["an active account", { is_active: true }, {}],
+    ["an archive as a current ID", {}, { ID: "OLD", "Matricule actuel": "TEST-001" }],
+  ] as const)("rejects %s", async (_, overrides, row) => {
+    const { tables } = await runImport("huawei", [{ ...archive, ...overrides }], [row]);
+    expect(tables.payroll_import_rows).toEqual([]);
+    expect(tables.payroll_import_errors).toContainEqual(expect.objectContaining({ error_code: "IDENTITY_CONFLICT" }));
+  });
+});
+
 describe.each<NativeFormat>(["airtel", "huawei"])("native %s import persistence", (format) => {
   it("resolves missing email by canonical matricule within the agency and preserves native details without mappings", async () => {
     const spec = FORMAT[format];

@@ -25,4 +25,12 @@ describe("ImportReport quality", () => {
     expect(screen.getByRole("img", { name: "0 % des lignes sont valides." })).toBeTruthy();
     expect(screen.getByText("Aucune ligne analysée pour le moment.")).toBeTruthy();
   });
+
+  it("offers the archive workflow once for unknown IDs, including earlier imports", () => {
+    const issue = { errorCode: "UNKNOWN_EMPLOYEE_ID", fieldName: "employeeId", message: "Matricule inconnu" };
+    render(<ImportReport validRowCount={5} invalidRowCount={2} unknownEmployeeCount={0}
+      errors={[{ ...issue, rowNumber: 37 }, { ...issue, rowNumber: 38 }]} />);
+    expect(screen.getByRole("link", { name: "archives des départs" }).getAttribute("href")).toBe("/manager/employees?state=DEPARTED");
+    expect(screen.getByRole("link", { name: "ajouter un ancien collaborateur" }).getAttribute("href")).toBe("/manager/employees/former");
+  });
 });

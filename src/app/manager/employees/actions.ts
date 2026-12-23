@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { AdminFormResult } from "@/lib/admin/AdminForm";
-import { createAgencyEmployee, departAgencyEmployee, requestAgencyEmployeeChange, saveAgencyEmployee } from "@/lib/employees/agency-management";
+import { createAgencyEmployee, createFormerAgencyEmployee, departAgencyEmployee, requestAgencyEmployeeChange, saveAgencyEmployee } from "@/lib/employees/agency-management";
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 const versions = (form: FormData) => ({ employeeId: text(form, "employeeId"), identityRevision: Number(text(form, "identityRevision")), lifecycleRevision: Number(text(form, "lifecycleRevision")) });
 const failure = (error: unknown): AdminFormResult => ({ error: error instanceof Error ? error.message : "Action impossible." });
@@ -11,6 +11,22 @@ export async function createEmployeeAction(form: FormData): Promise<AdminFormRes
   let employeeId: string;
   try { employeeId = await createAgencyEmployee({ matricule: text(form, "matricule"), fullName: text(form, "fullName"), email: text(form, "email"), requestedAccessMode: text(form, "requestedAccessMode") || "EMAIL_LINK", notificationMode: text(form, "notificationMode") || "EMAIL" }); } catch (error) { return failure(error); }
   refresh(employeeId); redirect(`/manager/employees/${employeeId}`);
+}
+export async function createFormerEmployeeAction(form: FormData): Promise<AdminFormResult> {
+  if (form.get("confirm") !== "yes") return { error: "Confirmez la création du dossier hors effectif." };
+  let employeeId: string;
+  try {
+    employeeId = await createFormerAgencyEmployee({
+      matricule: text(form, "matricule"),
+      fullName: text(form, "fullName"),
+      departedOn: text(form, "departedOn"),
+      reason: text(form, "reason"),
+    });
+  } catch (error) {
+    return failure(error);
+  }
+  refresh(employeeId);
+  redirect(`/manager/employees/${employeeId}?former=1`);
 }
 export async function saveEmployeeAction(form: FormData): Promise<AdminFormResult> {
   try { await saveAgencyEmployee({ employeeId: text(form, "employeeId"), identityRevision: Number(text(form, "identityRevision")), operationalRevision: Number(text(form, "operationalRevision")), fullName: text(form, "fullName"), jobTitle: text(form, "jobTitle"), departmentId: text(form, "departmentId"), siteId: text(form, "siteId"), teamId: text(form, "teamId"), reason: text(form, "reason") }); } catch (error) { return failure(error); }
