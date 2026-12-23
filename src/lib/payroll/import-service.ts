@@ -408,6 +408,17 @@ async function loadEmployeeIdentities(supabase: SupabaseWriteClient, agencyId: s
   return employees;
 }
 
+function archiveIdentityError(employee: EmployeeRecord, state: string | undefined, data: ValidImportRow["data"]) {
+  if (state !== "DEPARTED" || employee.is_active !== false || employee.notification_mode !== "MANUAL" || employee.email !== null) {
+    return "Dossier hors effectif incohérent. Faites vérifier le départ par les RH.";
+  }
+  if (data.email) return "Ce dossier hors effectif est sans accès. Laissez la colonne email vide pour cette ligne.";
+  if (normalizedName(employee.full_name) !== normalizedName(data.employeeName)) {
+    return "Le nom ne correspond pas au dossier hors effectif. Vérifiez le nom et le matricule d’origine avec les RH.";
+  }
+  return null;
+}
+
 export function validateEmployeeIdentities(rows: ValidImportRow[], employees: EmployeeRecord[]) {
   const byId = new Map(employees.map((employee) => [employee.employee_id, employee]));
   const byEmail = new Map(employees.filter((employee) => typeof employee.email === "string")
@@ -424,9 +435,12 @@ export function validateEmployeeIdentities(rows: ValidImportRow[], employees: Em
     const employee = byId.get(row.data.employeeId);
     const emailOwner = row.data.email ? byEmail.get(row.data.email) : undefined;
     const lifecycle = Array.isArray(employee?.employee_employment_lifecycle) ? employee.employee_employment_lifecycle[0] : employee?.employee_employment_lifecycle;
-    const missingRequiredEmail = !row.data.email && (!employee || employee.requested_access_mode !== "ASSISTED_PASSWORD" || employee.notification_mode !== "MANUAL");
+    const historical = employee?.requested_access_mode === "NONE";
+    const archiveError = historical ? archiveIdentityError(employee, lifecycle?.state, row.data) : null;
+    const missingRequiredEmail = !historical && !row.data.email && (!employee || employee.requested_access_mode !== "ASSISTED_PASSWORD" || employee.notification_mode !== "MANUAL");
     const message = (idCounts.get(row.data.employeeId) ?? 0) > 1 ? "Matricule présent plusieurs fois dans le fichier. Conservez une seule ligne par salarié."
       : row.data.email && (emailCounts.get(row.data.email) ?? 0) > 1 ? "Email présent sur plusieurs lignes. Vérifiez les identités des salariés."
+      : historical ? archiveError
       : missingRequiredEmail ? "Email absent : créez d’abord un dossier avec accès accompagné et information manuelle dans cette agence."
       : employee?.is_active === false && lifecycle?.state !== "DEPARTED" ? "Salarié désactivé. Une réactivation RH est nécessaire avant un nouvel import."
       : employee && row.data.email && (typeof employee.email !== "string" || employee.email.toLowerCase() !== row.data.email) ? "Cet email diffère du dossier salarié. Faites vérifier son identité avant de réimporter."

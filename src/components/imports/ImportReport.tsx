@@ -1,10 +1,12 @@
 import { AlertOctagon, CheckCircle2, CircleCheckBig, UserX } from "lucide-react";
+import Link from "next/link";
 
 import { ProgressRing } from "@/components/ui/Charts";
 import { formatCount } from "@/components/ui/format";
 import { Callout, Panel, StatCard } from "@/components/ui/Surface";
 
 type ImportError = {
+  errorCode?: string;
   rowNumber: number;
   fieldName: string;
   message: string;
@@ -71,6 +73,16 @@ export function ImportReport({ validRowCount, invalidRowCount, unknownEmployeeCo
           title={`${errors.length} point(s) à corriger`}
           description="Corrigez ces lignes dans le fichier source puis importez-le à nouveau si elles doivent être publiées."
         >
+          {errors.some(error => error.errorCode === "UNKNOWN_EMPLOYEE_ID") && (
+            <p className="mb-4 text-sm leading-6">
+              La personne a quitté l’agence ? Vérifiez les{" "}
+              <Link className="font-semibold underline" href="/manager/employees?state=DEPARTED">archives des départs</Link>.
+              Si le dossier manque, vous pouvez{" "}
+              <Link className="font-semibold underline" href="/manager/employees/former">ajouter un ancien collaborateur</Link>.
+              Réimportez ensuite le fichier avec le matricule d’origine et laissez « Matricule actuel » vide pour cette ligne.
+              Les RH devront valider la régularisation avant publication.
+            </p>
+          )}
           <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">
             {errors.map((error, index) => (
               <li

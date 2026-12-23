@@ -30,9 +30,11 @@ Le rapport distingue les fiches publiées, les emails acceptés/échoués et les
 
 ## Huawei — 13ᵉ mois après un stage
 
-Si une ligne de paie validée porte encore un ancien identifiant de stage introuvable dans l’agence, conservez la colonne `ID` et ajoutez une colonne `Matricule actuel` à la feuille mensuelle. Saisissez le matricule confirmé par les RH au format texte pour conserver les zéros initiaux. Laissez cette colonne vide pour les autres salariés. Réimportez le fichier et vérifiez les destinataires avant publication.
+**Si la personne a un dossier actif dans la même agence**, conservez la colonne `ID` et ajoutez une colonne `Matricule actuel` à la feuille mensuelle. Saisissez le matricule confirmé par les RH au format texte pour conserver les zéros initiaux. Laissez cette colonne vide pour les autres salariés. Réimportez le fichier et vérifiez les destinataires avant publication.
 
 Le dossier de destination doit être actif dans la même agence. Son nom doit correspondre à `HRMS OFFICAL NAME` après normalisation des espaces et de la casse. Un nom seul ne sélectionne jamais un dossier. Un ID d’origine déjà attribué à un autre dossier, un email contradictoire, un matricule actuel inconnu ou un doublon bloquent la ligne. Aucune correspondance permanente ni nouveau compte n’est créé par ce rapprochement.
+
+**Si la personne a quitté l’agence**, recherchez son dossier dans les archives des départs. S’il manque, utilisez « Ajouter un ancien collaborateur » depuis le rapport d’import ou la liste des salariés. Pour ce nouveau dossier hors effectif, conservez l’ancien matricule dans `ID`, vérifiez le nom et laissez `Matricule actuel` et `email` vides. Un matricule attribué par un autre employeur ne convient pas. Réimportez le classeur, faites valider les lignes de départ par les RH puis publiez. La fiche est disponible dans l’export des fiches publiées. Organisez sa remise individuelle avec les RH, sans envoyer de lien de connexion.
 
 Si une personne apparaît sur une ligne de stage et une ligne de salarié, les deux lignes visant son matricule sont refusées. Faites valider par la paie une ligne unique avec le prorata déjà inclus dans les montants définitifs. La rubrique `13th month` apparaît sur la fiche sans être ajoutée à nouveau à `NP2`. La colonne de rapprochement ne figure pas sur la fiche.
 

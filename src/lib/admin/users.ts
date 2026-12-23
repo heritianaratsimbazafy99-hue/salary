@@ -9,7 +9,10 @@ export type AgencyManagerProfile = {
   id: string; email: string; full_name: string; role: "agency_manager"; is_active: boolean;
   agency_memberships: { agency_id: string }[];
 };
-export type EmployeeAccess = { id: string; employee_id: string; full_name: string; email: string | null; agency_id: string; is_active: boolean };
+export type EmployeeAccess = {
+  id: string; employee_id: string; full_name: string; email: string | null; agency_id: string; is_active: boolean;
+  requested_access_mode: "EMAIL_LINK" | "ASSISTED_PASSWORD" | "NONE";
+};
 const ManagerInput = z.object({
   agencyId: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i), fullName: z.string().trim().min(1).max(160),
   email: z.string().trim().email().transform((email) => email.toLowerCase()),
@@ -36,7 +39,7 @@ export async function listAgencyManagers(): Promise<AgencyManagerProfile[]> {
 export async function listEmployeeAccess(agencyId?: string, search?: string, page = 1): Promise<{ employees: EmployeeAccess[]; count: number }> {
   await requireAdministrator();
   const client = await createClient();
-  let query = client.from("employees").select("id,employee_id,full_name,email,agency_id,is_active", { count: "exact" }).order("full_name").order("id");
+  let query = client.from("employees").select("id,employee_id,full_name,email,agency_id,is_active,requested_access_mode", { count: "exact" }).order("full_name").order("id");
   if (agencyId && z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i).safeParse(agencyId).success) query = query.eq("agency_id", agencyId);
   // Escaping LIKE syntax keeps search literal and avoids PostgREST filter injection.
   if (search?.trim()) query = query.ilike("full_name", `%${search.trim().replace(/[\\%_]/g, "\\$&").slice(0, 160)}%`);

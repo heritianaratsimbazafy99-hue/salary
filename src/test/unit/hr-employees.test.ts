@@ -114,7 +114,10 @@ describe("firstAgencyWithEmployees", () => {
     supabaseMocks.createServerClient.mockResolvedValue({
       ...base,
       from: vi.fn((table: string) => table === "employees"
-        ? { select: vi.fn(() => ({ eq: vi.fn(async (_column: string, id: string) => ({ count: counts[id] ?? 0, error: null })) })) }
+        ? { select: () => ({ neq: (column: string, mode: string) => {
+            expect([column, mode]).toEqual(["requested_access_mode", "NONE"]);
+            return { eq: async (_column: string, id: string) => ({ count: counts[id] ?? 0, error: null }) };
+          } }) }
         : base.from()),
     });
     const { firstAgencyWithEmployees } = await import("../../lib/hr/employees");

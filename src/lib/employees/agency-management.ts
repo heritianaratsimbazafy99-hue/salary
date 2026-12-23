@@ -4,8 +4,8 @@ import { assertCanManageAgencyEmployees } from "@/lib/admin/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hrRpcErrorMessage } from "@/lib/hr/errors";
-import { AgencyCreateSchema, AgencyDecisionSchema, AgencyDepartureSchema, AgencyRequestSchema, AgencyUpdateSchema, AgencyUuid } from "./agency-schemas";
-export type AgencyEmployee = { id: string; agency_id: string; matricule: string; email: string | null; requested_access_mode?: "EMAIL_LINK" | "ASSISTED_PASSWORD"; notification_mode?: "EMAIL" | "MANUAL"; full_name: string; is_active: boolean; has_access: boolean; revision: number; state: "CURRENT" | "DEPARTED" | "TO_REVIEW"; lifecycle_revision: number; operational_revision: number; started_on: string | null; departed_on: string | null; departure_reason: string | null; has_hr_record: boolean; job_title: string | null; department_id: string | null; department_name: string | null; site_id: string | null; site_name: string | null; team_id: string | null; team_name: string | null; manager_profile_id: string | null; manager_name: string | null; contract_type: string | null; contract_start: string | null; contract_end: string | null; total_count: number };
+import { AgencyCreateSchema, AgencyDecisionSchema, AgencyDepartureSchema, AgencyFormerEmployeeSchema, AgencyRequestSchema, AgencyUpdateSchema, AgencyUuid } from "./agency-schemas";
+export type AgencyEmployee = { id: string; agency_id: string; matricule: string; email: string | null; requested_access_mode?: "EMAIL_LINK" | "ASSISTED_PASSWORD" | "NONE"; notification_mode?: "EMAIL" | "MANUAL"; full_name: string; is_active: boolean; has_access: boolean; revision: number; state: "CURRENT" | "DEPARTED" | "TO_REVIEW"; lifecycle_revision: number; operational_revision: number; started_on: string | null; departed_on: string | null; departure_reason: string | null; has_hr_record: boolean; job_title: string | null; department_id: string | null; department_name: string | null; site_id: string | null; site_name: string | null; team_id: string | null; team_name: string | null; manager_profile_id: string | null; manager_name: string | null; contract_type: string | null; contract_start: string | null; contract_end: string | null; total_count: number };
 export type AgencyOptions = { departments: { id: string; name: string }[]; sites: { id: string; name: string }[]; teams: { id: string; name: string; site_id: string }[]; managers: { id: string; full_name: string }[] };
 export type AgencyChangeRequest = { id: string; employee_id: string; agency_id: string; kind: "RETURN" | "EMAIL" | "MATRICULE" | "MANAGER"; requested_value: string; reason: string; status: string; revision: number; created_at: string; employee_name: string; matricule: string; agency_name: string; created_by_name: string; current_value: string | null; requested_display_value: string | null; departed_on: string | null; contract_type: string | null; contract_start: string | null; contract_end: string | null; decision_reason: string | null };
 export type AgencyEvent = { id: string; action: string; actor_profile_id: string; actor_name: string | null; actor_role: string; created_at: string; result: string };
@@ -47,6 +47,8 @@ const CREATE_FIELD_MESSAGE: Record<string, string> = {
   matricule: "Saisissez le matricule (1 à 80 caractères ; des espaces seuls ne suffisent pas).",
   fullName: "Saisissez le nom complet du salarié.",
   email: "Saisissez une adresse email valide.",
+  departedOn: "Saisissez une date de départ valide, aujourd’hui ou dans le passé.",
+  reason: "Sélectionnez un motif de départ.",
 };
 /** First problem of the creation form, in plain French, so the manager knows which field to fix. */
 function createErrorMessage(issues: Array<{ path: PropertyKey[]; code: string; message: string }>) {
@@ -59,6 +61,24 @@ export async function createAgencyEmployee(input: Record<string, unknown>): Prom
   const parsed = AgencyCreateSchema.safeParse(input); if (!parsed.success) throw new Error(createErrorMessage(parsed.error.issues));
   const actor = await requireAgencyEmployeeActor(); const { data, error } = await createAdminClient().rpc("agency_create_employee", { p_actor_id: actor.id, p_agency_id: actor.agencyId, p_matricule: parsed.data.matricule, p_email: parsed.data.email, p_full_name: parsed.data.fullName, p_requested_access_mode: parsed.data.requestedAccessMode, p_notification_mode: parsed.data.notificationMode });
   if (error || typeof data !== "string") throw error ? rpcError(error, "Création impossible.") : new Error("Création impossible."); return data;
+}
+export async function createFormerAgencyEmployee(input: Record<string, unknown>): Promise<string> {
+  const actor = await requireAgencyEmployeeActor();
+  const parsed = AgencyFormerEmployeeSchema.safeParse(input);
+  if (!parsed.success) throw new Error(createErrorMessage(parsed.error.issues));
+  const { matricule, fullName, departedOn, reason } = parsed.data;
+  const { data, error } = await createAdminClient().rpc("agency_create_former_employee", {
+    p_actor_id: actor.id,
+    p_agency_id: actor.agencyId,
+    p_matricule: matricule,
+    p_full_name: fullName,
+    p_departed_on: departedOn,
+    p_reason: reason,
+  });
+  if (error?.code === "23505") throw new Error("Ce matricule existe déjà dans l’agence. Vérifiez l’effectif et les archives avant de continuer.");
+  if (error) throw rpcError(error, "Création du dossier hors effectif impossible.");
+  if (!AgencyUuid.safeParse(data).success) throw new Error("Impossible de retrouver le dossier créé. Vérifiez les archives.");
+  return data;
 }
 export async function saveAgencyEmployee(input: Record<string, unknown>): Promise<void> {
   const parsed = AgencyUpdateSchema.safeParse(input); if (!parsed.success) throw new Error("Champs invalides."); const actor = await requireAgencyEmployeeActor(); const d = parsed.data;
